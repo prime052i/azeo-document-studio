@@ -124,7 +124,7 @@ export function MarkdownPreview({ tree, source, id, editing, select, containerRe
       default: return <code className="md-verbatim">{original()}</code>;
     }
   }
-  return <article ref={containerRef} className="md-preview" aria-label={editing ? "Visual editor" : "Markdown preview"}>
+  return <article tabIndex={-1} ref={containerRef} className="md-preview" aria-label={editing ? "Visual editor" : "Markdown preview"}>
     {tree.children.map((node,i) => <div className="md-block" key={i} data-start={node.position?.start.offset}
       data-end={node.position?.end.offset} onClick={() => select(node.position?.start.offset ?? 0,node.position?.end.offset ?? 0)}>
       {render(node)}</div>)}

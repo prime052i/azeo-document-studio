@@ -9,6 +9,8 @@ The top bar holds document tabs. Use the icon toolbar for opening, printing, com
 
 The Mac menu bar and the in-window ribbon offer File, Edit, View, Page Layout, Convert, Review, Forms, Protect, Window and Help. Choose **Home** for the primary toolbar. **Convert → Editable Word…** opens a destination picker directly. Right-click a document tab or page thumbnail for its actions. With keyboard focus on either, press Shift+F10 to open its context menu and Escape to close it. **Help → Workspace guide…** opens offline help. [Menu screenshot](../../docs/evidence/macos-task-menus.png)
 
+The command ribbon starts collapsed. Click a category to open it and click it again to fold it away. **Focus view** hides the ribbon and PDF side panels for the current tab. Use **View → Toggle Focus view** (⌘⇧J on Mac) or the button beside the tabs. Press **Escape** to return. PDF navigation, Find, zoom, Markdown editing and document status remain available. [Focus view on Mac](../../docs/evidence/macos-focus-view.png)
+
 ## Read a large PDF
 
 Use **Open document…** to open a PDF up to 5,000 pages and 2 GiB. Documents above 100 pages or 50 MiB open in reading mode. Enter a page number and choose **Go** to jump directly to that page. **Find** searches the current page in reading mode. Editing, conversion and print preparation support documents up to 100 pages and 50 MiB.

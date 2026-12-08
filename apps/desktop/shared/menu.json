@@ -9,6 +9,7 @@
   {"group": "Edit", "id": "objects", "label": "Edit page objects", "shortcut": null},
   {"group": "Edit", "id": "ocr", "label": "Recognize text", "shortcut": null},
   {"group": "Edit", "id": "find", "label": "Find…", "shortcut": "CmdOrCtrl+F"},
+  {"group": "View", "id": "focusView", "label": "Toggle Focus view", "shortcut": "CmdOrCtrl+Shift+J"},
   {"group": "View", "id": "sidebar", "label": "Show or hide sidebar", "shortcut": null},
   {"group": "View", "id": "thumbnails", "label": "Thumbnails", "shortcut": null},
   {"group": "View", "id": "outline", "label": "Document outline", "shortcut": null},

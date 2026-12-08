@@ -3,7 +3,7 @@ import { ToolIcon, type IconName } from "./ToolIcon";
 import type { Action, ActionId } from "./workspace";
 
 const commandIcons: Partial<Record<ActionId, IconName>> = {
-  open:"folder", save:"save", export:"export", print:"print", close:"close", find:"search",
+  focusView:"focus", open:"folder", save:"save", export:"export", print:"print", close:"close", find:"search",
   undoDocument:"undo", redoDocument:"redo", objects:"edit", ocr:"search", sidebar:"sidebar",
   outline:"outline", fit:"zoom", width:"zoom", actual:"zoom", firstPage:"left", previousPage:"left",
   nextPage:"right", lastPage:"right", previousTab:"left", nextTab:"right", rotate:"rotate", crop:"crop",
@@ -14,12 +14,12 @@ const commandIcons: Partial<Record<ActionId, IconName>> = {
 export function CommandRibbon({ actions, enabled, run, children }: {
   actions: Action[]; enabled: ActionId[]; run: (id: ActionId) => void; children: ReactNode;
 }) {
-  const [group, setGroup] = useState("Home");
+  const [group, setGroup] = useState<string | null>(null);
   const groups = ["Home", ...new Set(actions.map(action => action.group))];
   return <>
     <nav aria-label="Command categories" className="ribbon-tabs">
-      {groups.map((name, i) => <button key={name} aria-pressed={group === name}
-        onClick={() => setGroup(name)} onKeyDown={e => {
+      {groups.map((name, i) => <button key={name} aria-expanded={group === name}
+        onClick={() => setGroup(current => current === name ? null : name)} onKeyDown={e => {
           const next = {ArrowLeft:(i + groups.length - 1) % groups.length, ArrowRight:(i + 1) % groups.length,
             Home:0, End:groups.length - 1}[e.key];
           if (next === undefined) return;
@@ -27,7 +27,7 @@ export function CommandRibbon({ actions, enabled, run, children }: {
           (e.currentTarget.parentElement?.children[next] as HTMLButtonElement)?.focus();
         }}>{name}</button>)}
     </nav>
-    {group === "Home" ? children :
+    {group === null ? null : group === "Home" ? children :
       <div className="ribbon-commands" role="group" aria-label={group + " commands"}>
         {actions.filter(command => command.group === group).map(command =>
           <button key={command.id} data-command={command.id} disabled={!enabled.includes(command.id)}
@@ -42,7 +42,7 @@ export function WorkspaceGuide({close}: {close: () => void}) {
   return <dialog ref={dialog} className="workspace-guide" aria-labelledby="guide-title" onCancel={close}>
     <h2 id="guide-title">Workspace guide</h2>
     <dl>
-      <dt>File and View</dt><dd>Open a local document, switch views, jump to a page or search its text.</dd>
+      <dt>File and View</dt><dd>Open a local document, switch views, jump to a page or search its text. Use Focus view for more space. Press Escape to restore the workspace.</dd>
       <dt>Edit and Page Layout</dt><dd>Choose a PDF tool, set its options in the inspector, then save an edited copy.</dd>
       <dt>Convert</dt><dd>Choose an output format and a destination. Markdown documents can publish to HTML or EPUB.</dd>
       <dt>Review, Forms and Protect</dt><dd>Add notes, fill fields, compare open PDFs or create protected copies.</dd>

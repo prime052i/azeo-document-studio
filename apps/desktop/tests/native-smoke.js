@@ -18,6 +18,61 @@
     const pdf = tabs.find(t => t.textContent.includes("PDF"));
     const md = tabs.find(t => t.textContent.includes("MD"));
     const nativeMenu = (id, perform=false) => invoke("smoke_menu_command", {id, perform});
+    const home = [...document.querySelectorAll(".ribbon-tabs button")].find(b => b.textContent === "Home");
+    expect(document.activeElement === $(".paper-area"), "opened PDF receives keyboard focus");
+    expect(home.getAttribute("aria-expanded") === "false" && !$(".tools"), "commands start collapsed");
+    if (pdf?.textContent.includes("Workspace sample.pdf")) {
+      const box = () => $(".paper-area").getBoundingClientRect();
+      const defaultHeight = box().height;
+      home.click();
+      await until(() => $(".tools") && box().height < defaultHeight - 30, "Home expands");
+      const expandedHeight = box().height;
+      const edit = [...document.querySelectorAll(".viewer-bar button")].find(b => b.textContent === "Edit PDF");
+      edit.click();
+      await until(() => $(".inspector select"), "show inspector");
+      $(".inspector select").value = "note";
+      $(".inspector select").dispatchEvent(new Event("change",{bubbles:true}));
+      await until(() => $(".inspector input[maxlength='4096']"), "note input");
+      const note = $(".inspector input[maxlength='4096']");
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value").set.call(note,"Keep this note");
+      note.dispatchEvent(new Event("input",{bubbles:true}));
+      const previousWidth = box().width;
+      if (navigator.userAgent.includes("Macintosh")) await nativeMenu("focusView", true);
+      else $(".focus-toggle").click();
+      await until(() => $("main.focus-view") && document.activeElement === $(".paper-area") &&
+        box().width > previousWidth && box().height > defaultHeight, "Focus view enlarges and focuses the page");
+      expect(!$(".pages").getClientRects().length && !$(".inspector").getClientRects().length &&
+        !$(".region-selector"), "panels and annotation overlay tucked away");
+      const focusedSize = [box().width, box().height];
+      key($(".paper-area"), "Escape");
+      await until(() => !$(".inspector").hidden && $(".region-selector") &&
+        $(".inspector input[maxlength='4096']")?.value === "Keep this note", "restored pending note and annotation tool");
+      $(".focus-toggle").click();
+      await until(() => document.activeElement === $(".paper-area") && $("main.focus-view"), "refocus document");
+      key(document.activeElement, "PageDown");
+      await until(() => $(".paper")?.alt.endsWith("page 2") && $(".text-layer text")?.textContent.includes("Observer notes"), "keyboard page navigation");
+      if (navigator.userAgent.includes("Macintosh")) await invoke("smoke_capture_editor");
+      md.click();
+      await until(() => $("#source") && !$("main.focus-view"), "Markdown has independent view state");
+      const source = $("#source");
+      const draft = source.value + "Draft retained";
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,"value").set.call(source,draft);
+      source.dispatchEvent(new Event("input",{bubbles:true}));
+      $(".focus-toggle").click();
+      await until(() => document.activeElement === source && source.value.endsWith("Draft retained"), "typing target and draft preserved");
+      pdf.click();
+      await until(() => $("main.focus-view") && $(".paper")?.alt.endsWith("page 2"), "return to focused PDF");
+      key($(".paper-area"),"Escape");
+      await until(() => !$("main.focus-view") && $(".pages").getClientRects().length && $(".tools") &&
+        $(".inspector").getClientRects().length, "Escape restores the layout");
+      md.click(); await until(() => $("main.focus-view") && $("#source").value.endsWith("Draft retained"), "Markdown draft survives tab switch");
+      await invoke("smoke_result", {passed:true,detail:
+        "PDF and Markdown focus, restored layouts and draft. PDF canvas heights expanded/collapsed/focus " +
+        [expandedHeight,defaultHeight,focusedSize[1]].join("/") + ", widths with both docks/focus " + [previousWidth,focusedSize[0]].join("/")});
+      return;
+    }
+    home.click();
+    await until(() => $(".tools") && home.getAttribute("aria-expanded") === "true", "open Home tools");
     if (pdf?.textContent.includes("Menu sample.pdf")) {
       const category = name => [...document.querySelectorAll(".ribbon-tabs button")].find(b => b.textContent === name);
       const command = id => document.querySelector('[data-command="' + id + '"]');
@@ -68,6 +123,7 @@
       await invoke("smoke_result",{passed:true,detail:"Truncated input reported with a specific reason; valid PDF remains open"});return;
     }
     if (pdf?.textContent.includes("Large viewer sample.pdf")) {
+      expect($(".pages").hidden && $("footer").textContent.includes("reading mode"), "large PDF opens with room to read");
       if (navigator.userAgent.includes("Macintosh")) {
         await until(() => nativeMenu("find"), "reading mode find");
         for (const id of ["print","encrypt","rotate","word-semantic"]) expect(!await nativeMenu(id), "reading mode disables " + id);
@@ -312,7 +368,6 @@
       await invoke("smoke_result",{passed:true, detail:"PDF rotation, rendered revisions, undo/redo, crop, highlight, note, reorder/extract, merge and atomic Save As"});
       return;
     }
-    expect(document.activeElement === pdf, "active PDF tab receives keyboard focus");
     const office = pdf.textContent.match(/(Word|Excel) (semantic|fixed|us|de)\.pdf/);
     if (office || pdf.textContent.includes("PowerPoint study.pdf")) {
       const profile = office ? office[1].toLowerCase()+"-"+office[2] : "powerpoint";

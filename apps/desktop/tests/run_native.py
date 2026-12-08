@@ -39,6 +39,28 @@ def main() -> None:
             writer.append_pages_from_reader(reader)
             writer.add_outline_item("Measurements", 1)
             writer.write(pdf)
+        focus = "--focus-view" in sys.argv[2:]
+        if focus:
+            pdf = work / "Workspace sample.pdf"
+            canvas = Canvas(str(pdf), pagesize=(510, 640), invariant=True)
+            for page, title in enumerate(("Reading conditions", "Observer notes", "Results"), 1):
+                canvas.setFillColorRGB(.16,.19,.22)
+                canvas.setFont("Helvetica", 11)
+                canvas.drawString(46, 583, "DOCUMENT LEGIBILITY STUDY")
+                canvas.setFont("Helvetica-Bold", 28)
+                canvas.drawString(45, 523, title)
+                canvas.setFont("Helvetica", 13)
+                canvas.drawString(46, 490, "A comparison of three page layouts at the same window size.")
+                canvas.line(46, 465, 464, 465)
+                for row, (label, value) in enumerate((("Sample 01", "Single column"), ("Sample 02", "Two columns"), ("Sample 03", "Full-width figure"))):
+                    y = 422 - row * 49
+                    canvas.setFont("Helvetica-Bold", 12)
+                    canvas.drawString(46, y, label)
+                    canvas.setFont("Helvetica", 12)
+                    canvas.drawString(180, y, value)
+                canvas.drawRightString(464, 43, f"{page} / 3")
+                canvas.showPage()
+            canvas.save()
         large = "--large-pdf" in sys.argv[2:]
         if large:
             sys.path.insert(0, str(REPO / "tests"))
@@ -228,7 +250,7 @@ def main() -> None:
             assert len(Document(work / "Calibration.docx").paragraphs) > 0
             assert pdf.read_bytes() == pdf_source and notes.read_bytes() == original
             return
-        if diagnostic or large:
+        if diagnostic or large or focus:
             assert pdf.read_bytes() == pdf_source
             return
         if advanced:

@@ -12,13 +12,13 @@ export function PdfView({ pageMenu, ref, tab, change, data, others, busy, perfor
   const setTool = (editTool: EditTool) => change({editTool});
   const [region,setRegion] = useState<Region>([0.1,0.1,0.9,0.9]);
   const [panel, setPanel] = useState("pages");
-  const [showNav, setShowNav] = useState(() => window.matchMedia("(min-width: 1025px)").matches);
+  const [showNav, setShowNav] = useState(() => !tab.viewer_only && window.matchMedia("(min-width: 1025px)").matches);
   useEffect(() => {
     const desktopWidth = window.matchMedia("(min-width: 1025px)");
-    const resize = () => setShowNav(desktopWidth.matches);
+    const resize = () => setShowNav(!tab.viewer_only && desktopWidth.matches);
     desktopWidth.addEventListener("change", resize);
     return () => desktopWidth.removeEventListener("change", resize);
-  }, []);
+  }, [tab.viewer_only]);
   const [finding, setFinding] = useState(false);
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
@@ -39,14 +39,14 @@ export function PdfView({ pageMenu, ref, tab, change, data, others, busy, perfor
   useImperativeHandle(ref, () => command => {
     switch (command) {
       case "find": setFinding(true); field.current?.focus(); field.current?.select(); break;
-      case "sidebar": setShowNav(visible => !visible); break;
+      case "sidebar": setShowNav(visible => tab.focusView || !visible); break;
       case "thumbnails": case "outline": setPanel(command === "outline" ? "outline" : "pages"); setShowNav(true); break;
       case "goToPage":
         setShowJump(true);
         requestAnimationFrame(() => { jump.current?.focus(); jump.current?.select(); });
         break;
     }
-  }, []);
+  }, [tab.focusView]);
   const go = (page: number) => change({ page: Math.min(tab.pages-1, Math.max(0, page)) });
   const step = (direction: number) => { if (hits.length) setActive(n => (n + direction + hits.length) % hits.length); };
   const closeFind = () => { setFinding(false); findButton.current?.focus(); };
@@ -56,7 +56,10 @@ export function PdfView({ pageMenu, ref, tab, change, data, others, busy, perfor
 
   return <div className="pdf-view">
     <div className="viewer-bar">
-      <button className="toggle-nav" aria-controls="pdf-navigation" aria-expanded={showNav} onClick={() => setShowNav(!showNav)}><ToolIcon name="sidebar"/>Sidebar</button>
+      <button className="toggle-nav" aria-controls="pdf-navigation" aria-expanded={showNav && !tab.focusView} onClick={() => {
+        if (tab.focusView) change({focusView:false});
+        setShowNav(tab.focusView || !showNav);
+      }}><ToolIcon name="sidebar"/>Sidebar</button>
       <span>Page {tab.page+1} of {tab.pages}</span>
       {(tab.viewer_only || showJump) && <form onSubmit={event => {
         event.preventDefault();
@@ -69,13 +72,13 @@ export function PdfView({ pageMenu, ref, tab, change, data, others, busy, perfor
       <button aria-label="Previous page" disabled={!tab.page} onClick={() => go(tab.page-1)}>‹</button>
       <button aria-label="Next page" disabled={tab.page === tab.pages-1} onClick={() => go(tab.page+1)}>›</button>
       <button ref={findButton} aria-expanded={finding} onClick={() => finding ? closeFind() : setFinding(true)}><ToolIcon name="search"/>Find</button>
-      {!tab.viewer_only && <button disabled={busy} aria-controls={tab.editingPdf ? "pdf-inspector" : undefined} aria-expanded={tab.editingPdf} onClick={() => change({editingPdf:!tab.editingPdf})}><ToolIcon name="edit"/>Edit PDF</button>}
+      {!tab.viewer_only && <button disabled={busy} aria-controls={tab.editingPdf && !tab.focusView ? "pdf-inspector" : undefined} aria-expanded={tab.editingPdf && !tab.focusView} onClick={() => change({focusView:false, editingPdf:tab.focusView || !tab.editingPdf})}><ToolIcon name="edit"/>Edit PDF</button>}
       <label>Zoom <select value={tab.zoom} onChange={e => change({ zoom: e.target.value })}>
         <option value="fit">Fit page</option><option value="width">Fit width</option><option value="actual">200% detail</option>
       </select></label>
     </div>
     {finding && <div className="find-bar" role="search" onKeyDown={e => {
-      if (e.key === "Escape") closeFind();
+      if (e.key === "Escape") { e.preventDefault(); closeFind(); }
       if (e.key === "Enter" && e.target === field.current) step(e.shiftKey ? -1 : 1);
     }}>
       <input ref={field} type="search" aria-label={tab.viewer_only ? "Find text on current page" : "Find text in PDF"} placeholder={tab.viewer_only ? "Find on this page" : undefined} maxLength={256} value={query}
@@ -87,7 +90,7 @@ export function PdfView({ pageMenu, ref, tab, change, data, others, busy, perfor
       <button onClick={closeFind}>Done</button>
     </div>}
     <div className="pdf-body">
-      <nav className="pages" id="pdf-navigation" hidden={!showNav} aria-label="PDF navigation">
+      <nav className="pages" id="pdf-navigation" hidden={!showNav || tab.focusView} aria-label="PDF navigation">
         <label><ToolIcon name={panel === "pages" ? "pages" : "outline"}/><select aria-label="Navigation panel" value={panel} onChange={e => setPanel(e.target.value)}>
           <option value="pages">Thumbnails</option><option value="outline">Outline</option></select></label>
         {panel === "pages" ? Array.from({ length: count }, (_, i) => start + i).map(page => <button key={page}
@@ -99,12 +102,12 @@ export function PdfView({ pageMenu, ref, tab, change, data, others, busy, perfor
             {b.title || "Untitled bookmark"}</button>) : <p>{outline?.error ?? (outline?.value ? "No bookmarks." : "Reading outline…")}</p>}
       </nav>
       <div className="viewer">
-        <ViewerSurface region={tab.editingPdf && !busy && ["crop","note","highlight"].includes(tool) ? region : undefined}
+        <ViewerSurface region={!tab.focusView && tab.editingPdf && !busy && ["crop","note","highlight"].includes(tool) ? region : undefined}
           setRegion={setRegion} data={data} id={tab.id} page={tab.page} name={tab.name} zoom={tab.zoom}
           hit={hit?.page === tab.page ? hit : undefined}
           navigate={key => go(key === "Home" ? 0 : key === "End" ? tab.pages-1 : tab.page + (key === "PageDown" ? 1 : -1))}/>
       </div>
-      {tab.editingPdf && <aside className="inspector" id="pdf-inspector" aria-label="PDF edit inspector">
+      {tab.editingPdf && <aside hidden={tab.focusView} className="inspector" id="pdf-inspector" aria-label="PDF edit inspector">
         <PdfEditBar tab={tab} others={others} busy={busy} perform={perform} tool={tool} setTool={setTool} region={region} setRegion={setRegion}/>
       </aside>}
     </div>

@@ -13,11 +13,11 @@ export type ViewerCommand = "find" | "sidebar" | "thumbnails" | "outline" | "goT
 export type ActionId = EditTool | ExportProfile | ViewerCommand | "open" | "save" | "export" | "print" | "close"
   | "previousTab" | "nextTab" | "undoDocument" | "redoDocument" | "fit" | "width" | "actual"
   | "firstPage" | "previousPage" | "nextPage" | "lastPage" | "source" | "split" | "visual"
-  | "compare" | "sign" | "verify" | "redact" | "encrypt" | "guide";
+  | "focusView" | "compare" | "sign" | "verify" | "redact" | "encrypt" | "guide";
 export type Action = { id: ActionId; group: string; label: string; shortcut: string | null };
 export type ExportProfile = "markdown" | "word-fixed" | "word-semantic" | "excel-us" | "excel-de" | "powerpoint" | "html" | "epub";
 export type Opened = { id: string; name: string; kind: "pdf" | "markdown"; pages: number; viewer_only: boolean; layout: boolean; signing: boolean; ocr_languages: string[]; export_profiles: ExportProfile[]; text: string | null };
-export type Tab = Opened & PdfState & { editTool: EditTool; editingPdf:boolean; draft: string; page: number; zoom: string; editorMode: "source" | "split" | "visual"; history: MarkdownHistory; assetRevision: number };
+export type Tab = Opened & PdfState & { focusView:boolean; editTool: EditTool; editingPdf:boolean; draft: string; page: number; zoom: string; editorMode: "source" | "split" | "visual"; history: MarkdownHistory; assetRevision: number };
 
 export type PageChange = {
   before: number | null; after: number | null; status: string;
@@ -87,7 +87,7 @@ export function available(tabs: Tab[], active: Tab | undefined, busy: boolean): 
   if (tabs.length < 8) ids.push("open");
   if (tabs.length > 1) ids.push("previousTab", "nextTab");
   if (!active) return ids;
-  ids.push("close");
+  ids.push("close", "focusView");
   if (active.kind === "markdown") {
     ids.push("save", "export", "print", "source", "split", "visual", "html", "epub");
     if (active.history.canUndo) ids.push("undoDocument");

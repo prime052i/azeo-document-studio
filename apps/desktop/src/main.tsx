@@ -36,7 +36,7 @@ function Workspace() {
   const [status, setStatus] = useState("Ready");
   const [error, setError] = useState("");
   const locked = useRef(false);
-  const pendingFocus = useRef("");
+  const pendingFocus = useRef<{id:string; area:"tab" | "document"} | null>(null);
   const hasPending = useRef(false);
   const quitPending = useRef(false);
   const [viewerData] = useState(() => new ViewerData());
@@ -64,20 +64,24 @@ function Workspace() {
       ["width", "fit", "rotate", "crop", "highlight", "note"];
     setContext({anchor, id:tab.id, items});
   }
-  function focusTab(id: string) {
-    pendingFocus.current = id;
+  function focusTab(id: string, area: "tab" | "document" = "tab") {
+    pendingFocus.current = {id, area};
     activate(id);
   }
   useLayoutEffect(() => {
-    if (activeId && pendingFocus.current === activeId) {
-      document.getElementById("tab-" + activeId)?.focus();
-      pendingFocus.current = "";
+    if (pendingFocus.current?.id === activeId) {
+      const element = pendingFocus.current.area === "document"
+        ? (document.querySelector<HTMLElement>("#document-panel .paper-area, #document-panel #source, #document-panel .md-editable") ??
+          document.querySelector<HTMLElement>("#document-panel .md-preview"))
+        : document.getElementById("tab-" + activeId);
+      element?.focus({preventScroll:true});
+      pendingFocus.current = null;
     }
   }, [activeId, tabs]);
   function add(opened: Opened) {
     const imported = opened.kind === "markdown" && /\.(docx|xlsx|pptx)$/i.test(opened.name);
-    const tab: Tab = { ...opened, text: imported ? null : opened.text, draft: opened.text ?? "", page: 0, zoom: "fit", editorMode:"source", history:new MarkdownHistory(), assetRevision:0, revision:0, pdfDirty:false, canUndoPdf:false, canRedoPdf:false, editTool:"rotate", editingPdf:false };
-    setTabs(current => [...current, tab]); focusTab(tab.id);
+    const tab: Tab = { ...opened, text: imported ? null : opened.text, draft: opened.text ?? "", page: 0, zoom: "fit", editorMode:"source", history:new MarkdownHistory(), assetRevision:0, revision:0, pdfDirty:false, canUndoPdf:false, canRedoPdf:false, editTool:"rotate", editingPdf:false, focusView:false };
+    setTabs(current => [...current, tab]); focusTab(tab.id, "document");
     setStatus(imported ? "Imported " + tab.name + " as Markdown" : "Opened " + tab.name);
   }
   function reportFailure(failure: unknown, label: string) {
@@ -143,9 +147,15 @@ function Workspace() {
     let directProfile: ExportProfile | undefined;
     if (target) {
       const tool = editTools.find(tool => tool === id);
-      if (tool) { change(target.id, {editingPdf:true, editTool:tool}); return; }
+      if (tool) { change(target.id, {focusView:false, editingPdf:true, editTool:tool}); return; }
       switch (id) {
-        case "find": case "sidebar": case "thumbnails": case "outline": case "goToPage":
+        case "focusView":
+          pendingFocus.current = {id:target.id, area:"document"};
+          change(target.id, {focusView:!target.focusView}); return;
+        case "sidebar": case "thumbnails": case "outline":
+          if (target.focusView) change(target.id, {focusView:false});
+          viewerCommand.current?.(id); return;
+        case "find": case "goToPage":
           viewerCommand.current?.(id); return;
         case "fit": case "width": case "actual": change(target.id, {zoom:id}); return;
         case "firstPage": change(target.id, {page:0}); return;
@@ -247,7 +257,12 @@ function Workspace() {
   const openButton = <button id="open-document" className="primary" disabled={!actions.length || !enabled.includes("open")}
     onClick={() => dispatch.current("open")}><ToolIcon name="folder"/>{name("open") || "Open document…"}</button>;
 
-  return <main>
+  return <main className={active?.focusView ? "focus-view" : undefined} onKeyDown={event => {
+    if (event.key === "Escape" && active?.focusView && !event.defaultPrevented &&
+        !context && !event.nativeEvent.isComposing && !document.querySelector("dialog[open]")) {
+      event.preventDefault(); dispatch.current("focusView");
+    }
+  }}>
     <header>
       <div className="brand"><span className="brand-mark" aria-hidden="true"><i/></span><span>Azeo <strong>Document Studio</strong></span></div>
       {active && <div className="tab-bar">
@@ -273,7 +288,10 @@ function Workspace() {
           </button>)}</div>
         <button className="close-tab" disabled={busy} aria-label="Close active tab" title="Close active tab" onClick={() => dispatch.current("close")}>×</button>
       </div>}
+      {active && <button className="focus-toggle" aria-pressed={active.focusView} disabled={busy}
+        onClick={() => dispatch.current("focusView")}><ToolIcon name="focus"/>{active.focusView ? "Exit Focus view" : "Focus view"}</button>}
     </header>
+    <div hidden={active?.focusView}>
     <CommandRibbon actions={actions} enabled={enabled} run={id => dispatch.current(id)}>
     {active && <div className="tools" role="group" aria-label="Document tools">
       <div className="tool-group" role="group" aria-label="File">{openButton}
@@ -306,6 +324,7 @@ function Workspace() {
         </>}
       </div>}
     </CommandRibbon>
+    </div>
     {active ? <>
       <section role="tabpanel" id="document-panel" aria-labelledby={"tab-" + active.id}>
         {active.kind === "pdf" ? <PdfView pageMenu={(event,page) => contextMenu(event,active,page)} ref={viewerCommand} key={active.id + "/" + active.revision} tab={active} others={tabs.filter(t => t.kind === "pdf" && !t.viewer_only && t.id !== active.id)}
@@ -337,7 +356,7 @@ function Workspace() {
       close={() => setContext(null)} run={id => dispatch.current(id)}/>}
     {guideOpen && <WorkspaceGuide close={() => setGuideOpen(false)}/>}
     {printOpen && active && <PrintPanel busy={busy} onClose={() => setPrintOpen(false)} onPrepare={preparePrint} />}
-    <footer><span role="status">{status}</span>{jobId !== null && <button onClick={() => void cancelJob(jobId)}>Cancel operation</button>}{active && <span>{dirty(active) ? "Unsaved changes" : active.kind === "pdf" ? "PDF document" : "Markdown document"}</span>}</footer>
+    <footer><span role="status">{status}</span>{jobId !== null && <button onClick={() => void cancelJob(jobId)}>Cancel operation</button>}{active && <span>{dirty(active) ? "Unsaved changes" : active.viewer_only ? "Large PDF · reading mode" : active.kind === "pdf" ? "PDF document" : "Markdown document"}</span>}</footer>
   </main>;
 }
 

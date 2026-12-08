@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The command ribbon starts collapsed. Opening a document puts keyboard focus on the page or editor. Focus view expands the work area for the current tab. [Mac verification](docs/evidence/focus-view.md)
+
 - Added 49 desktop commands across ten menus, a matching in-window task ribbon, and context menus for document tabs and PDF thumbnails. [Mac menu verification](docs/evidence/desktop-task-menus.md)
 
 - Redesigned the desktop workspace with a grouped icon toolbar, collapsible PDF navigation and a right-hand edit inspector. [Mac screenshot and checks](docs/evidence/desktop-workspace-redesign.md)

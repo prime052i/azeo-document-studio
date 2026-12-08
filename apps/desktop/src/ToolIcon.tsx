@@ -10,6 +10,7 @@ const paths = {
   left: "m14 5-7 7 7 7", right: "m10 5 7 7-7 7",
   form: "M4 3h16v18H4z M7 7h3v3H7z M13 8h4 M7 14h10 M7 17h6",
   guide: "M12 6C9 4 6 4 2 5v14c4-1 7-1 10 1 3-2 6-2 10-1V5c-4-1-7-1-10 1z M12 6v14",
+  focus: "M3 9V3h6 M15 3h6v6 M21 15v6h-6 M9 21H3v-6",
   folder: "M3 7V5a1 1 0 0 1 1-1h6l2 3h7a1 1 0 0 1 1 1v2 M3 8v11a1 1 0 0 0 1 1h14l3-10H7l-3 9",
   print: "M7 8V3h10v5 M7 17H4V9h16v8h-3 M7 14h10v7H7z M17 11h1",
   compare: "M9 4H3v15h6 M15 4h6v15h-6 M12 2v20 M6 8h2 M16 8h2 M6 12h2 M16 12h2",
