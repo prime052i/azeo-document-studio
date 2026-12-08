@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added a macOS virtual PDF printer with a private per-user capture inbox. [Spooler evidence](docs/evidence/milestone-0.25.md)
+
 - Added revision comparison and a local SQLite text library with page-level search and retryable batch indexing. [Comparison and search evidence](docs/evidence/milestone-0.22.md)
 
 - Added optional local PKCS#12 approval signatures and offline PDF signature reports. OpenSSL independently verified the detached CMS signature and signed bytes. [Certificate evidence](docs/evidence/milestone-0.21.md)

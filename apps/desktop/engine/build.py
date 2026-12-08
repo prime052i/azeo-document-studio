@@ -50,6 +50,10 @@ def main() -> None:
     extension = ".exe" if os.name == "nt" else ""
     binaries = ROOT / "src-tauri" / "binaries"
     binaries.mkdir(exist_ok=True)
+    if sys.platform == "darwin":
+        spool_helper = binaries / ("azeo-print-capture-" + triple)
+        subprocess.run(["xcrun", "clang", "-Wall", "-Wextra", "-Werror", "-O2",
+                        str(ROOT / "macos/printer/capture.c"), "-lcups", "-o", str(spool_helper)], check=True)
     with tempfile.TemporaryDirectory(prefix="azeo-engine-build-") as tmp:
         subprocess.run([
             sys.executable, "-m", "PyInstaller", "--noconfirm", "--onefile", "--name", "azeo-engine",

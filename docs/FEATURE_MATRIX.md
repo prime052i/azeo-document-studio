@@ -50,7 +50,7 @@ Status: B = baseline implemented, partial or limited as described; P = planned; 
 | PR-02 | Native PDF print/page setup | B | Apple Silicon system print panel and file-only print operation exercised with Letter and A4. Real printers and Windows remain pending. [Evidence](evidence/milestone-0.17.md) |
 | PR-03 | N-up/booklet/poster/duplex/trays | B | Single, two-up and padded saddle-stitch booklet ordering. Hardware duplex, trays, poster layouts and spooler recovery remain open. |
 | PR-04 | Report templates/PDF publishing | B | Typeset Markdown report with embedded Vera fonts, headings, lists, paginated tables and literal image references. Additional templates and automated numbering remain open. |
-| PR-05 | System virtual PDF printer | R | separate signed OS integration |
+| PR-05 | System virtual PDF printer | B | macOS user-specific PDF capture queue, CUPS job delivery and removal exercised. Windows pending. [Evidence](evidence/milestone-0.25.md) |
 | APP-01 | Local UI | B | browser shell and local macOS ARM64 development bundle |
 | APP-02 | Native desktop UI/tabs/docks/themes | B | Tauri/React tabs, menus, dialogs, light theme and responsive PDF page dock on macOS ARM64. Windows, dark theme and assistive-technology qualification pending. [Evidence](evidence/milestone-0.3.md) |
 | APP-03 | Offline library/search/AI-ready package | B | Explicit CLI indexing, page-level FTS search and removal in a local plaintext library. Native library UI, encrypted storage and enterprise policy remain open. [Evidence](evidence/milestone-0.22.md) |

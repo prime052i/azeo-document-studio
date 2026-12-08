@@ -1,0 +1,9 @@
+{
+  "bundle": {
+    "externalBin": ["binaries/azeo-engine", "binaries/azeo-print-capture"],
+    "resources": {
+      "../macos/printer/manage.py": "printer/manage.py",
+      "../macos/printer/queue.ppd": "printer/queue.ppd"
+    }
+  }
+}

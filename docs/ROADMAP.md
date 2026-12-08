@@ -28,7 +28,7 @@ Each milestone is a target, not a completed release. Versions use SemVer; 0.x ma
 | 0.22 | Compare, indexing, document library, batch | alignment tests, search latency, privacy, recovery |
 | 0.23 | Accessibility, PDF/A and preflight | validators, UIA/VoiceOver, tag structure |
 | 0.24 | Enterprise policies, integrations, MCP | least privilege, offline mode, explicit write consent |
-| 0.25 | Virtual printer research/OS-specific implementation | signed driver/service, spooler tests, uninstall/rollback |
+| 0.25 | Virtual printer research/OS-specific implementation | macOS local capture service, spooler roundtrip and removal exercised. Windows pending. [Evidence](evidence/milestone-0.25.md) |
 | 0.26 | Advanced PDF reflow, layer/vector edit, XFA research | explicit supported subset and fidelity benchmark |
 | 0.27 | Packaging, signed updates, licensing, performance hardening | installer matrix, SBOM, rollback, security audit |
 | 0.28 | Product beta, usability and accessibility qualification | independent reviewers and user tasks, bug triage |
