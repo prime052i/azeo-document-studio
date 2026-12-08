@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Redesigned the desktop workspace with a grouped icon toolbar, collapsible PDF navigation and a right-hand edit inspector. [Mac screenshot and checks](docs/evidence/desktop-workspace-redesign.md)
+
 - The native viewer opens PDFs up to 5,000 pages and 2 GiB. Large files open in reading mode with direct page navigation and current-page Find. [Verification](docs/evidence/large-pdf-viewer.md)
 
 - Desktop PDF errors now identify common input problems and distinguish a rejected operation from an unexpected worker exit.

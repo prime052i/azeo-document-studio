@@ -273,7 +273,7 @@
       Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value").set.call(select, profile);
       select.dispatchEvent(new Event("change", {bubbles:true}));
       await until(() => select.value === profile, "select Office profile");
-      const exportOffice = async () => { await invoke("smoke_select_export"); $(".tools button:last-child").click(); };
+      const exportOffice = async () => { await invoke("smoke_select_export"); $(".tools .output-action").click(); };
       await exportOffice();
       const cancel = () => [...document.querySelectorAll("button")].find(b => b.textContent === "Cancel operation");
       await until(cancel,"Office export cancellation available"); cancel().click();
@@ -318,7 +318,7 @@
     }
     if (["Figure study.pdf","Table study.pdf","Equation study.pdf"].some(name => pdf.textContent.includes(name))) {
       await invoke("smoke_select_export");
-      $(".tools button:last-child").click();
+      $(".tools .output-action").click();
       await until(() => $("footer [role=status]").textContent === "Saved Calibration.zip", "figure package export");
       await invoke("smoke_result", {passed:true, detail:"Native Markdown package exported with structured evidence"});
       return;
@@ -328,7 +328,7 @@
       expect(option, "frozen worker advertises its layout capability");
       option.querySelector("input").click();
       await invoke("smoke_select_export");
-      $(".tools button:last-child").click();
+      $(".tools .output-action").click();
       await until(() => $("footer [role=status]").textContent === "Saved Calibration.zip", "layout package export");
       await invoke("smoke_result", {passed:true, detail:"Native layout profile selected and exported"});
       return;
@@ -357,6 +357,11 @@
     key($(".paper-area"), "PageDown");
     await until(() => $(".paper")?.naturalWidth && $(".paper").alt.endsWith("page 2") && $(".paper").src !== initial, "PageDown");
     await until(() => $(".thumbnail img")?.naturalWidth && $(".text-layer text")?.textContent.includes("Café -0.82"), "thumbnail and selection layer");
+    const sidebarToggle = $('[aria-controls="pdf-navigation"]');
+    sidebarToggle.click();
+    await until(() => $(".pages").hidden && sidebarToggle.getAttribute("aria-expanded") === "false", "collapse thumbnails");
+    sidebarToggle.click();
+    await until(() => !$(".pages").hidden && $(".thumbnail img")?.naturalWidth, "restore thumbnails");
     const thumb = $(".thumbnail img");
     expect(thumb.getBoundingClientRect().height <= thumb.parentElement.getBoundingClientRect().height + 1, "thumbnail stays in its page row");
     [...document.querySelectorAll(".viewer-bar button")].find(b => b.textContent === "Find").click();
@@ -387,18 +392,18 @@
     setValue($(".viewer-bar select"), "fit", "change");
     setValue($(".pages select"), "pages", "change");
     if (navigator.userAgent.includes("Macintosh")) {
-      $(".tools button:last-child").click();
+      $(".tools .output-action").click();
       await until(() => invoke("smoke_dismiss_sheet", {discard:false}), "native PDF save sheet");
       await until(() => $("[role=status]").textContent === "Save cancelled", "cancel PDF export");
     }
     await invoke("smoke_select_export");
-    $(".tools button:last-child").click();
+    $(".tools .output-action").click();
     await until(() => $("footer button")?.textContent === "Cancel operation", "cancellable export");
     $("footer button").click();
     await until(() => $("[role=status]").textContent === "Operation cancelled", "export cancellation");
     await invoke("smoke_check_cancelled_export");
     await invoke("smoke_select_export");
-    $(".tools button:last-child").click();
+    $(".tools .output-action").click();
     await until(() => $("[role=status]").textContent === "Saved Calibration.zip", "selected destination and package export");
     key(pdf, "ArrowLeft");
     await until(() => $("#source") && md.getAttribute("aria-selected") === "true", "tab keyboard navigation");
@@ -435,7 +440,7 @@
     setValue($(".editor-bar select"), "source", "change");
     await until(() => $("#source")?.value.startsWith("# Reviewed\n"), "source reflects visual edit");
     await invoke("smoke_select_export");
-    $(".tools button:last-child").click();
+    $(".tools .output-action").click();
     await until(() => $("footer [role=status]")?.textContent === "Saved Review-copy.md", "native Markdown Save As");
     const source = $("#source");
     const edited = source.value + "\nEdited in native smoke.";
@@ -452,7 +457,7 @@
     key(pdf, "ArrowLeft");
     await until(() => $("#source")?.value === edited, "draft restored");
     if (navigator.userAgent.includes("Macintosh")) {
-      for (const button of ["#open-document", ".tools button:last-child", ".close-tab"]) {
+      for (const button of ["#open-document", ".tools .output-action", ".close-tab"]) {
         if (button === "#open-document") expect(await invoke("smoke_open_shortcut"), "native Cmd+O shortcut");
         else $(button).click();
         await until(() => invoke("smoke_dismiss_sheet", {discard:false}), "native sheet for " + button);

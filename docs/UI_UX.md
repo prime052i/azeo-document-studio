@@ -2,11 +2,13 @@
 
 ## Design language
 
-Professional neutral silver-blue, not a copy of Acrobat. Native system typography (Segoe UI on Windows, SF system font on macOS), compact density option; 4 px spacing base, 8/12/16/24 spacing, 4–8 px radius, 1 px borders. Semantic tokens light: canvas #E7EDF3, surface #F7F9FC, border #C4D0DC, text #263849, muted #60758A, accent #235E9B. Dark palette must be separately contrast-tested; no simply inverted page colors. Status colors reserved for warnings/errors/success; also labels/icons. Use licensed consistent line icons. Minimum pointer target 32×32 desktop, 44×44 touch. No tiny unreadable toolbar text. Follow system scaling and reduced motion.
+The native workspace uses charcoal document tabs, a light neutral canvas and a burnt-orange action accent. Use the system font on each platform. Desktop tokens include canvas #D9DADD, surface #F6F6F7, border #D4D5D8, text #26272B, muted text #565960 and accent #A43B0C. PDF page colors come from the document. Status colors reserved for warnings/errors/success; also labels/icons. Use licensed consistent line icons. Minimum pointer target 32×32 desktop, 44×44 touch. No tiny unreadable toolbar text. Follow system scaling and reduced motion.
 
 ## Desktop layout
 
 Top native menu File/Edit/View/Document/Convert/Tools/Window/Help; toolbar context group with open/save/undo/redo/search and active tool actions. Tab strip for docs; close dirty tab confirmation; middle-click close and drag reordering. Left 240px dock: thumbnails, outline, bookmarks, attachments, layers, search, project tree. Main flexible canvas: page/continuous/dual page, source/edit/preview split; drag divider, maximize pane, synchronized scroll toggle. Right 300px dock: tool options, annotations, properties, validation, extracted blocks, conversion settings. Bottom status: file type, pages, zoom, selection, job progress, source state, warnings. Command palette Cmd/Ctrl+Shift+P. Panels collapse; workspace presets saved; no modal for long-running operations. At 1024px collapse docks; on 4K support crisp rendering and multiple monitors. Canvas prioritized over ornamental ribbon.
+
+The native Mac workspace places the labeled file, review and export commands below the document tabs. **Sidebar** toggles thumbnails and outline. **Edit PDF** opens a scrollable inspector beside the page. Compact windows default to a collapsed sidebar. [Native window and test evidence](evidence/desktop-workspace-redesign.md)
 
 ## Screen contracts
 
