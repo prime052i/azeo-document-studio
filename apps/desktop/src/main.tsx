@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { listen } from "@tauri-apps/api/event";
-import { available, desktop, dirty, type Action, type ActionId, type ExportProfile, type Opened, type Tab } from "./workspace";
+import { available, desktop, dirty, editTools, type ViewerCommand, type Action, type ActionId, type ExportProfile, type Opened, type Tab } from "./workspace";
 import type { PdfOperation } from "./pdfEdits";
 import { MarkdownHistory } from "./markdownModel";
 import { MarkdownEditor } from "./MarkdownEditor";
@@ -12,14 +12,20 @@ import { PrivacyPanel, type PrivacyAction } from "./PrivacyPanel";
 import { PrintPanel, type PrintSettings, type PrintDestination } from "./PrintPanel";
 import { PdfView } from "./PdfView";
 import { ToolIcon } from "./ToolIcon";
+import { DocumentMenu, menuAnchor, type MenuAnchor, type MenuTrigger } from "./DocumentMenu";
+import { CommandRibbon, WorkspaceGuide } from "./CommandRibbon";
 import "./style.css";
 
 function Workspace() {
   const [tabs, setTabs] = useState<Tab[]>([]);
   const [activeId, activate] = useState("");
   const [compareOpen, setCompareOpen] = useState(false);
-  const [certificatesOpen, setCertificatesOpen] = useState(false);
-  const [privacyOpen,setPrivacyOpen]=useState(false);
+  const [certificateMode, setCertificateMode] = useState<"sign" | "verify" | null>(null);
+  const [privacyMode, setPrivacyMode] = useState<"redact" | "encrypt" | null>(null);
+  const [context, setContext] = useState<{anchor:MenuAnchor; id:string; items:ActionId[]} | null>(null);
+  const [guideOpen, setGuideOpen] = useState(false);
+  const [modalOpen, setModalOpen] = useState(false);
+  const viewerCommand = useRef<((command: ViewerCommand) => void) | null>(null);
   const [printOpen, setPrintOpen] = useState(false);
   const [publication, setPublication] = useState<"html" | "epub">("html");
   const [pdfExport,setPdfExport] = useState<ExportProfile>("markdown");
@@ -36,13 +42,28 @@ function Workspace() {
   const [viewerData] = useState(() => new ViewerData());
   const drag = useRef("");
   const active = tabs.find(tab => tab.id === activeId);
-  const enabled = available(tabs, active, busy);
+  const enabled = available(tabs, active, busy || modalOpen);
+  useEffect(() => {
+    const observer = new MutationObserver(() => setModalOpen(Boolean(document.querySelector("dialog[open]"))));
+    observer.observe(document.body, {subtree:true, childList:true, attributes:true, attributeFilter:["open"]});
+    return () => observer.disconnect();
+  }, []);
   const enabledKey = enabled.join(",");
   const dispatch = useRef<(id: ActionId | "quit" | "pending", target?: Tab) => void>(() => {});
   const name = (id: ActionId) => actions.find(a => a.id === id)?.label ?? "";
   const change = (id: string, patch: Partial<Tab>) =>
     setTabs(current => current.map(tab => tab.id === id ? { ...tab, ...patch } : tab));
 
+  function contextMenu(event: MenuTrigger, tab: Tab, page?: number) {
+    if (busy) return;
+    const anchor = menuAnchor(event);
+    if (!anchor) return;
+    activate(tab.id);
+    if (page !== undefined) change(tab.id, {page});
+    const items: ActionId[] = page === undefined ? ["save", "export", "print", "close"] :
+      ["width", "fit", "rotate", "crop", "highlight", "note"];
+    setContext({anchor, id:tab.id, items});
+  }
   function focusTab(id: string) {
     pendingFocus.current = id;
     activate(id);
@@ -76,7 +97,7 @@ function Workspace() {
   }
   async function savePrivacy(action:PrivacyAction) {
     if(!active || locked.current)return;
-    locked.current=true;setBusy(true);setPrivacyOpen(false);setCertificatesOpen(false);setError("");setStatus("Preparing PDF copy…");
+    locked.current=true;setBusy(true);setPrivacyMode(null);setCertificateMode(null);setError("");setStatus("Preparing PDF copy…");
     try {const saved=await desktop.privacy(active,action,setJobId);setStatus(saved?"Saved "+saved:"Save cancelled");}
     catch(failure){reportFailure(failure,"Privacy export failed");} finally {unlock();}
   }
@@ -112,7 +133,39 @@ function Workspace() {
       if (id === "quit") quitPending.current = true;
       return;
     }
+    if (id !== "quit" && document.querySelector("dialog[open]")) {
+      if (id === "pending") hasPending.current = true;
+      return;
+    }
     if (id !== "pending" && id !== "quit" && !available(tabs, target, false).includes(id)) return;
+    setContext(null);
+    if (id === "guide") { setGuideOpen(true); return; }
+    let directProfile: ExportProfile | undefined;
+    if (target) {
+      const tool = editTools.find(tool => tool === id);
+      if (tool) { change(target.id, {editingPdf:true, editTool:tool}); return; }
+      switch (id) {
+        case "find": case "sidebar": case "thumbnails": case "outline": case "goToPage":
+          viewerCommand.current?.(id); return;
+        case "fit": case "width": case "actual": change(target.id, {zoom:id}); return;
+        case "firstPage": change(target.id, {page:0}); return;
+        case "lastPage": change(target.id, {page:target.pages-1}); return;
+        case "previousPage": change(target.id, {page:target.page-1}); return;
+        case "nextPage": change(target.id, {page:target.page+1}); return;
+        case "source": case "split": case "visual": change(target.id, {editorMode:id}); return;
+        case "undoDocument": case "redoDocument":
+          if (target.kind === "pdf") await pdfOperation(target,{action:"history",redo:id === "redoDocument"});
+          else change(target.id,{draft:target.history.move(target.draft, id === "redoDocument")});
+          return;
+        case "compare": setCompareOpen(true); return;
+        case "redact": case "encrypt": setPrivacyMode(id); return;
+        case "sign": case "verify": setCertificateMode(id); return;
+        case "print": setPrintOpen(true); return;
+        case "word-fixed": case "word-semantic": case "excel-us": case "excel-de": case "powerpoint":
+        case "markdown": case "html": case "epub":
+          directProfile = id; id = "export"; break;
+      }
+    }
     if (id === "save" && target?.kind === "pdf") {
       await pdfOperation(target,{action:"save"});
       return;
@@ -154,7 +207,7 @@ function Workspace() {
         setStatus("Closed " + target.name);
       } else if (target && (id === "save" || id === "export")) {
         setStatus(id === "save" ? "Saving Markdown…" : "Exporting Markdown package…");
-        const profile = id === "export" && target.kind === "markdown" ? publication : target.kind === "pdf" && target.export_profiles.includes(pdfExport) ? pdfExport : "markdown";
+        const profile = directProfile ?? (id === "export" && target.kind === "markdown" ? publication : target.kind === "pdf" && target.export_profiles.includes(pdfExport) ? pdfExport : "markdown");
         if (profile !== "markdown") setStatus("Exporting document…");
         const saved = await desktop.save(target.id, target.kind === "markdown" ? target.draft : null, setJobId, target.kind === "pdf" && target.layout && layoutExport && profile === "markdown", profile);
         if (!saved) { setStatus("Save cancelled"); return; }
@@ -165,6 +218,11 @@ function Workspace() {
     finally { unlock(); }
   }
   dispatch.current = (id, target) => { void run(id, target); };
+  useEffect(() => {
+    if (!modalOpen && !locked.current && hasPending.current) {
+      hasPending.current = false; dispatch.current("pending");
+    }
+  }, [modalOpen]);
 
   useEffect(() => {
     let disposed = false;
@@ -201,9 +259,11 @@ function Workspace() {
             onDragOver={e => { if (drag.current) e.preventDefault(); }} onDragEnd={() => { drag.current = ""; }}
             onDrop={e => { e.preventDefault(); const from = tabs.find(t => t.id === drag.current); drag.current = "";
               if (!from || from === tab || busy) return; const sorted = tabs.filter(t => t !== from); sorted.splice(i, 0, from); setTabs(sorted); }}
+            onContextMenu={event => contextMenu(event,tab)}
             onClick={() => { if (!busy) activate(tab.id); }} onAuxClick={e => { if (e.button === 1) dispatch.current("close", tab); }}
             onKeyDown={e => {
               if (busy) return;
+              contextMenu(e,tab);
               const next = { ArrowLeft: (i + tabs.length - 1) % tabs.length, ArrowRight: (i + 1) % tabs.length, Home: 0, End: tabs.length - 1 }[e.key];
               if (next !== undefined) { e.preventDefault(); focusTab(tabs[next].id); }
               if (e.key === "Delete") { e.preventDefault(); dispatch.current("close", tab); }
@@ -214,15 +274,16 @@ function Workspace() {
         <button className="close-tab" disabled={busy} aria-label="Close active tab" title="Close active tab" onClick={() => dispatch.current("close")}>×</button>
       </div>}
     </header>
+    <CommandRibbon actions={actions} enabled={enabled} run={id => dispatch.current(id)}>
     {active && <div className="tools" role="group" aria-label="Document tools">
       <div className="tool-group" role="group" aria-label="File">{openButton}
-        {!active.viewer_only && <button disabled={busy} onClick={() => setPrintOpen(true)}><ToolIcon name="print"/>Print setup…</button>}
+        {!active.viewer_only && <button disabled={busy} onClick={() => dispatch.current("print")}><ToolIcon name="print"/>Print setup…</button>}
       </div>
         {active.viewer_only ? <span className="reading-mode" title="Editing and whole-document processing support up to 100 pages and 50 MiB.">Large PDF · reading mode</span> : <>
         {active.kind === "pdf" && <div className="tool-group" role="group" aria-label="Review and protection"><button disabled={busy || !tabs.some(t=>t.kind==="pdf" && !t.viewer_only && t.id!==active.id)}
-          title="Compare with another open PDF" onClick={()=>setCompareOpen(true)}><ToolIcon name="compare"/>Compare PDF…</button>
-        {active.signing && <button disabled={busy} onClick={() => setCertificatesOpen(true)}><ToolIcon name="certificate"/>Certificates…</button>}
-        <button disabled={busy} onClick={()=>setPrivacyOpen(true)}><ToolIcon name="shield"/>PDF privacy…</button></div>}
+          title="Compare with another open PDF" onClick={() => dispatch.current("compare")}><ToolIcon name="compare"/>Compare PDF…</button>
+        {active.signing && <button disabled={busy} onClick={() => dispatch.current("verify")}><ToolIcon name="certificate"/>Certificates…</button>}
+        <button disabled={busy} onClick={() => dispatch.current("redact")}><ToolIcon name="shield"/>PDF privacy…</button></div>}
         <div className="tool-group output-tools" role="group" aria-label="Save and export">
         {active.pdfDirty && !active.editingPdf && <button disabled={busy} onClick={() => dispatch.current("save")}><ToolIcon name="save"/>Save edited PDF as…</button>}
         {active.kind === "pdf" && active.export_profiles.length>0 && <label>Export format <select disabled={busy}
@@ -244,9 +305,10 @@ function Workspace() {
         </div>
         </>}
       </div>}
+    </CommandRibbon>
     {active ? <>
       <section role="tabpanel" id="document-panel" aria-labelledby={"tab-" + active.id}>
-        {active.kind === "pdf" ? <PdfView key={active.id + "/" + active.revision} tab={active} others={tabs.filter(t => t.kind === "pdf" && !t.viewer_only && t.id !== active.id)}
+        {active.kind === "pdf" ? <PdfView pageMenu={(event,page) => contextMenu(event,active,page)} ref={viewerCommand} key={active.id + "/" + active.revision} tab={active} others={tabs.filter(t => t.kind === "pdf" && !t.viewer_only && t.id !== active.id)}
           busy={busy} perform={op => { void pdfOperation(active,op); }} data={viewerData} change={patch => change(active.id, patch)} /> :
           <MarkdownEditor key={active.id} tab={active} busy={busy} change={patch => change(active.id, patch)}/>}
       </section>
@@ -262,14 +324,18 @@ function Workspace() {
         locked.current=true; setBusy(true);
         try { return await desktop.compare(active, other, setJobId); } finally { unlock(); }
       }}/>}
-    {certificatesOpen && active && <CertificatePanel busy={busy} close={() => setCertificatesOpen(false)}
+    {certificateMode && active && <CertificatePanel initialMode={certificateMode} busy={busy} close={() => setCertificateMode(null)}
       sign={passphrase => savePrivacy({kind:"sign", passphrase})} verify={async (root, crl) => {
         if (locked.current) return null;
         locked.current = true; setBusy(true);
         try { return await desktop.verify(active, root, crl, setJobId); }
         finally { unlock(); }
       }}/>}
-    {privacyOpen && active && <PrivacyPanel tab={active} close={()=>setPrivacyOpen(false)} save={savePrivacy}/>}
+    {privacyMode && active && <PrivacyPanel initialMode={privacyMode} tab={active} close={()=>setPrivacyMode(null)} save={savePrivacy}/>}
+    {context && context.id === activeId && !busy && !modalOpen && <DocumentMenu anchor={context.anchor}
+      actions={context.items.flatMap(id => actions.filter(action => action.id === id))} enabled={enabled}
+      close={() => setContext(null)} run={id => dispatch.current(id)}/>}
+    {guideOpen && <WorkspaceGuide close={() => setGuideOpen(false)}/>}
     {printOpen && active && <PrintPanel busy={busy} onClose={() => setPrintOpen(false)} onPrepare={preparePrint} />}
     <footer><span role="status">{status}</span>{jobId !== null && <button onClick={() => void cancelJob(jobId)}>Cancel operation</button>}{active && <span>{dirty(active) ? "Unsaved changes" : active.kind === "pdf" ? "PDF document" : "Markdown document"}</span>}</footer>
   </main>;

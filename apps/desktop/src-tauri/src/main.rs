@@ -387,7 +387,7 @@ async fn confirm_discard(window: WebviewWindow) -> bool {
 #[tauri::command]
 fn workspace_ready(life: State<'_, Lifecycle>) -> &'static [menus::Action] {
     life.ready.store(true, Ordering::Release);
-    menus::ACTIONS
+    menus::ACTIONS.as_slice()
 }
 
 #[tauri::command]
@@ -395,13 +395,17 @@ fn enable_actions(app: AppHandle, enabled: Vec<String>) -> Result<(), String> {
     if let Some(menu) = app.menu() {
         for root in menu.items().map_err(|_| "Cannot read menu.")? {
             if let Some(submenu) = root.as_submenu() {
-                for action in menus::ACTIONS {
-                    if let Some(item) = submenu
-                        .get(action.id)
-                        .and_then(|i| i.as_menuitem().cloned())
-                    {
-                        item.set_enabled(enabled.iter().any(|id| id == action.id))
-                            .map_err(|_| "Cannot update menu.")?;
+                for entry in submenu.items().map_err(|_| "Cannot read menu commands.")? {
+                    if let Some(item) = entry.as_menuitem() {
+                        let should_enable = enabled.iter().any(|id| id == item.id().as_ref());
+                        if item
+                            .is_enabled()
+                            .map_err(|_| "Cannot read command state.")?
+                            != should_enable
+                        {
+                            item.set_enabled(should_enable)
+                                .map_err(|_| "Cannot update menu.")?;
+                        }
                     }
                 }
             }
@@ -511,6 +515,8 @@ fn main() {
             smoke::smoke_select_export,
             #[cfg(feature = "native-smoke")]
             smoke::smoke_check_cancelled_export,
+            #[cfg(all(feature = "native-smoke", target_os = "macos"))]
+            smoke::smoke_menu_command,
             #[cfg(all(feature = "native-smoke", target_os = "macos"))]
             smoke::smoke_open_shortcut
         ])

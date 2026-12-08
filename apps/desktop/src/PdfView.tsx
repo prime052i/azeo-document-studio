@@ -1,12 +1,13 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { type Ref, useImperativeHandle, useEffect, useMemo, useRef, useState } from "react";
+import type { MenuTrigger } from "./DocumentMenu";
 import { ToolIcon } from "./ToolIcon";
 import { PdfEditBar, type EditTool } from "./PdfEditBar";
 import type { PdfOperation, Region } from "./pdfEdits";
 import { Thumbnail, useViewerResult, ViewerSurface } from "./ViewerSurface";
 import { findMatches, type Bookmark, ViewerData } from "./viewerData";
-import { type Tab } from "./workspace";
+import { type Tab, type ViewerCommand } from "./workspace";
 
-export function PdfView({ tab, change, data, others, busy, perform }: { tab: Tab; others:Tab[]; busy:boolean; perform:(op:PdfOperation) => void; data: ViewerData; change: (patch: Partial<Tab>) => void }) {
+export function PdfView({ pageMenu, ref, tab, change, data, others, busy, perform }: { pageMenu: (event:MenuTrigger, page:number) => void; ref: Ref<(command: ViewerCommand) => void>; tab: Tab; others:Tab[]; busy:boolean; perform:(op:PdfOperation) => void; data: ViewerData; change: (patch: Partial<Tab>) => void }) {
   const tool = tab.editTool;
   const setTool = (editTool: EditTool) => change({editTool});
   const [region,setRegion] = useState<Region>([0.1,0.1,0.9,0.9]);
@@ -33,14 +34,18 @@ export function PdfView({ tab, change, data, others, busy, perform }: { tab: Tab
   const hit = finding ? hits[selected] : undefined;
   useEffect(() => { if (hit) changeRef.current({ page: hit.page }); }, [hit]);
   useEffect(() => { if (finding) field.current?.focus(); }, [finding]);
-  useEffect(() => {
-    const shortcut = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "f") {
-        e.preventDefault(); setFinding(true); field.current?.select();
-      }
-    };
-    window.addEventListener("keydown", shortcut);
-    return () => window.removeEventListener("keydown", shortcut);
+  const jump = useRef<HTMLInputElement>(null);
+  const [showJump, setShowJump] = useState(false);
+  useImperativeHandle(ref, () => command => {
+    switch (command) {
+      case "find": setFinding(true); field.current?.focus(); field.current?.select(); break;
+      case "sidebar": setShowNav(visible => !visible); break;
+      case "thumbnails": case "outline": setPanel(command === "outline" ? "outline" : "pages"); setShowNav(true); break;
+      case "goToPage":
+        setShowJump(true);
+        requestAnimationFrame(() => { jump.current?.focus(); jump.current?.select(); });
+        break;
+    }
   }, []);
   const go = (page: number) => change({ page: Math.min(tab.pages-1, Math.max(0, page)) });
   const step = (direction: number) => { if (hits.length) setActive(n => (n + direction + hits.length) % hits.length); };
@@ -53,12 +58,12 @@ export function PdfView({ tab, change, data, others, busy, perform }: { tab: Tab
     <div className="viewer-bar">
       <button className="toggle-nav" aria-controls="pdf-navigation" aria-expanded={showNav} onClick={() => setShowNav(!showNav)}><ToolIcon name="sidebar"/>Sidebar</button>
       <span>Page {tab.page+1} of {tab.pages}</span>
-      {tab.viewer_only && <form onSubmit={event => {
+      {(tab.viewer_only || showJump) && <form onSubmit={event => {
         event.preventDefault();
         const input = event.currentTarget.elements.namedItem("page") as HTMLInputElement;
-        if (input.reportValidity()) go(input.valueAsNumber - 1);
+        if (input.reportValidity()) { go(input.valueAsNumber - 1); setShowJump(false); }
       }}>
-        <input key={tab.page} name="page" type="number" aria-label="Go to page" required min={1} max={tab.pages} defaultValue={tab.page+1}/>
+        <input ref={jump} key={tab.page} name="page" type="number" aria-label="Go to page" required min={1} max={tab.pages} defaultValue={tab.page+1}/>
         <button type="submit">Go</button>
       </form>}
       <button aria-label="Previous page" disabled={!tab.page} onClick={() => go(tab.page-1)}>‹</button>
@@ -86,6 +91,7 @@ export function PdfView({ tab, change, data, others, busy, perform }: { tab: Tab
         <label><ToolIcon name={panel === "pages" ? "pages" : "outline"}/><select aria-label="Navigation panel" value={panel} onChange={e => setPanel(e.target.value)}>
           <option value="pages">Thumbnails</option><option value="outline">Outline</option></select></label>
         {panel === "pages" ? Array.from({ length: count }, (_, i) => start + i).map(page => <button key={page}
+          onContextMenu={event => pageMenu(event,page)} onKeyDown={event => pageMenu(event,page)}
           aria-label={"Page " + (page+1)} aria-current={page === tab.page ? "page" : undefined} onClick={() => go(page)}>
           <Thumbnail data={data} id={tab.id} page={page}/>{page+1}</button>) :
           outline?.value?.length ? outline.value.map((b, i) => <button key={i} disabled={b.page === null}

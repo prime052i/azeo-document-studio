@@ -1,48 +1,22 @@
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
+use std::sync::LazyLock;
 use tauri::{
     menu::{Menu, MenuItem, PredefinedMenuItem as SystemItem, Submenu},
     AppHandle,
 };
 
-#[derive(Serialize)]
+#[derive(Deserialize, Serialize)]
 pub struct Action {
+    pub group: &'static str,
     pub id: &'static str,
     pub label: &'static str,
-    pub shortcut: &'static str,
+    pub shortcut: Option<&'static str>,
 }
 
-pub const ACTIONS: &[Action] = &[
-    Action {
-        id: "open",
-        label: "Open document…",
-        shortcut: "CmdOrCtrl+O",
-    },
-    Action {
-        id: "save",
-        label: "Save as…",
-        shortcut: "CmdOrCtrl+S",
-    },
-    Action {
-        id: "export",
-        label: "Export document…",
-        shortcut: "CmdOrCtrl+Shift+E",
-    },
-    Action {
-        id: "close",
-        label: "Close tab",
-        shortcut: "CmdOrCtrl+W",
-    },
-    Action {
-        id: "previousTab",
-        label: "Previous tab",
-        shortcut: "Ctrl+Shift+Tab",
-    },
-    Action {
-        id: "nextTab",
-        label: "Next tab",
-        shortcut: "Ctrl+Tab",
-    },
-];
+pub static ACTIONS: LazyLock<Vec<Action>> = LazyLock::new(|| {
+    serde_json::from_str(include_str!("../../shared/menu.json"))
+        .expect("valid bundled menu catalog")
+});
 
 pub fn build(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
     let menu = Menu::new(app)?;
@@ -54,43 +28,72 @@ pub fn build(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
         &[
             &SystemItem::about(app, None, None)?,
             &SystemItem::separator(app)?,
+            &SystemItem::services(app, None)?,
+            &SystemItem::separator(app)?,
             &SystemItem::hide(app, None)?,
+            &SystemItem::hide_others(app, None)?,
+            &SystemItem::show_all(app, None)?,
+            &SystemItem::separator(app)?,
             &SystemItem::quit(app, None)?,
         ],
     )?)?;
-    let file = Submenu::new(app, "File", true)?;
-    let view = Submenu::new(app, "View", true)?;
-    for action in ACTIONS {
-        let item = MenuItem::with_id(
-            app,
-            action.id,
-            action.label,
-            action.id == "open",
-            Some(action.shortcut),
-        )?;
-        if matches!(action.id, "previousTab" | "nextTab") {
-            view.append(&item)?;
-        } else {
-            file.append(&item)?;
+    for actions in ACTIONS.chunk_by(|a, b| a.group == b.group) {
+        let group = actions[0].group;
+        let submenu = Submenu::new(app, group, true)?;
+        if group == "Edit" {
+            for item in [
+                SystemItem::undo(app, None)?,
+                SystemItem::redo(app, None)?,
+                SystemItem::separator(app)?,
+                SystemItem::cut(app, None)?,
+                SystemItem::copy(app, None)?,
+                SystemItem::paste(app, None)?,
+                SystemItem::select_all(app, None)?,
+                SystemItem::separator(app)?,
+            ] {
+                submenu.append(&item)?;
+            }
+        }
+        if group == "Window" {
+            submenu.append(&SystemItem::minimize(app, None)?)?;
+            submenu.append(&SystemItem::maximize(app, None)?)?;
+            submenu.append(&SystemItem::separator(app)?)?;
+        }
+        for action in actions {
+            if matches!(
+                action.id,
+                "fit" | "firstPage" | "source" | "html" | "compare" | "sign" | "objects" | "close"
+            ) {
+                submenu.append(&SystemItem::separator(app)?)?;
+            }
+            submenu.append(&MenuItem::with_id(
+                app,
+                action.id,
+                action.label,
+                false,
+                action.shortcut,
+            )?)?;
+        }
+        #[cfg(not(target_os = "macos"))]
+        if group == "File" {
+            submenu.append(&SystemItem::quit(app, None)?)?;
+        }
+        #[cfg(target_os = "macos")]
+        if group == "View" {
+            submenu.append(&SystemItem::separator(app)?)?;
+            submenu.append(&SystemItem::fullscreen(app, None)?)?;
+        }
+        menu.append(&submenu)?;
+        #[cfg(target_os = "macos")]
+        match group {
+            "Window" => {
+                submenu.append(&SystemItem::separator(app)?)?;
+                submenu.append(&SystemItem::bring_all_to_front(app, None)?)?;
+                submenu.set_as_windows_menu_for_nsapp()?;
+            }
+            "Help" => submenu.set_as_help_menu_for_nsapp()?,
+            _ => {}
         }
     }
-    #[cfg(not(target_os = "macos"))]
-    file.append(&SystemItem::quit(app, None)?)?;
-    menu.append(&file)?;
-    menu.append(&Submenu::with_items(
-        app,
-        "Edit",
-        true,
-        &[
-            &SystemItem::undo(app, None)?,
-            &SystemItem::redo(app, None)?,
-            &SystemItem::separator(app)?,
-            &SystemItem::cut(app, None)?,
-            &SystemItem::copy(app, None)?,
-            &SystemItem::paste(app, None)?,
-            &SystemItem::select_all(app, None)?,
-        ],
-    )?)?;
-    menu.append(&view)?;
     Ok(menu)
 }

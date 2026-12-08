@@ -106,6 +106,34 @@ pub fn take_export_selection(
 
 #[cfg(target_os = "macos")]
 #[tauri::command]
+pub fn smoke_menu_command(id: String, perform: bool) -> Result<bool, String> {
+    use objc2_app_kit::NSApplication;
+    use objc2_foundation::NSString;
+    let action = crate::menus::ACTIONS
+        .iter()
+        .find(|action| action.id == id)
+        .ok_or("Unknown command")?;
+    let thread = objc2::MainThreadMarker::new().ok_or("AppKit thread required")?;
+    let root = NSApplication::sharedApplication(thread)
+        .mainMenu()
+        .ok_or("Missing menu")?;
+    let menu = root
+        .itemWithTitle(&NSString::from_str(action.group))
+        .and_then(|item| item.submenu())
+        .ok_or("Missing group")?;
+    let index = menu.indexOfItemWithTitle(&NSString::from_str(action.label));
+    if index < 0 {
+        return Err("Missing menu command".into());
+    }
+    let enabled = menu.itemAtIndex(index).ok_or("Missing item")?.isEnabled();
+    if enabled && perform {
+        menu.performActionForItemAtIndex(index);
+    }
+    Ok(enabled)
+}
+
+#[cfg(target_os = "macos")]
+#[tauri::command]
 pub fn smoke_open_shortcut() -> Result<bool, String> {
     use objc2_app_kit::{NSApplication, NSEvent, NSEventModifierFlags, NSEventType};
     use objc2_foundation::{NSPoint, NSString};

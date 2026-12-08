@@ -10,6 +10,8 @@ Top native menu File/Edit/View/Document/Convert/Tools/Window/Help; toolbar conte
 
 The native Mac workspace places the labeled file, review and export commands below the document tabs. **Sidebar** toggles thumbnails and outline. **Edit PDF** opens a scrollable inspector beside the page. Compact windows default to a collapsed sidebar. [Native window and test evidence](evidence/desktop-workspace-redesign.md)
 
+The desktop menu catalog supplies labels, group order and accelerators to the native menu bar and the in-window task ribbon. Commands follow the active tab, optional engine capabilities, document processing limits and modal state. Tabs and page thumbnails also offer keyboard-accessible context menus. [Mac menu verification](evidence/desktop-task-menus.md)
+
 ## Screen contracts
 
 | Screen | Primary tasks | Required states |

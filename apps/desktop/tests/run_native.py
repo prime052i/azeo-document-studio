@@ -21,6 +21,9 @@ def main() -> None:
     with tempfile.TemporaryDirectory(prefix="azeo-native-smoke-") as folder:
         work = Path(folder)
         pdf = work / "Calibration.pdf"
+        menus = "--menus" in sys.argv[2:]
+        if menus:
+            pdf = work / "Menu sample.pdf"
         diagnostic = "--bad-pdf" in sys.argv[2:]
         notes = work / ("Diagnostic fixture.md" if diagnostic else "Review.md")
         original = ("# Review\r\n\r\nCheck the **native** table on page two.\r\n\r\n"
@@ -220,6 +223,11 @@ def main() -> None:
         assert not leftovers, f"Native shutdown left {len(leftovers)} document or worker directories"
         if capture:
             shutil.copyfile(work / "editor.png", capture)
+        if menus:
+            from docx import Document
+            assert len(Document(work / "Calibration.docx").paragraphs) > 0
+            assert pdf.read_bytes() == pdf_source and notes.read_bytes() == original
+            return
         if diagnostic or large:
             assert pdf.read_bytes() == pdf_source
             return

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added 49 desktop commands across ten menus, a matching in-window task ribbon, and context menus for document tabs and PDF thumbnails. [Mac menu verification](docs/evidence/desktop-task-menus.md)
+
 - Redesigned the desktop workspace with a grouped icon toolbar, collapsible PDF navigation and a right-hand edit inspector. [Mac screenshot and checks](docs/evidence/desktop-workspace-redesign.md)
 
 - The native viewer opens PDFs up to 5,000 pages and 2 GiB. Large files open in reading mode with direct page navigation and current-page Find. [Verification](docs/evidence/large-pdf-viewer.md)

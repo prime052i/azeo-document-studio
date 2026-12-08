@@ -6,7 +6,7 @@ Each milestone is a target, not a completed release. Versions use SemVer; 0.x ma
 |---|---|---|
 | 0.1 | Baseline viewer, Markdown, Office exports | core/API tests, output reopen, documented gaps (Linux run only) |
 | 0.2 | Refactor contracts/model, schema, geometry, source maps | Verified on macOS ARM64 with geometry, source-map and legacy re-export tests. [Evidence](evidence/milestone-0.2.md) |
-| 0.3 | Native shell Tauri, React design system, menus/dialogs, tabs | macOS ARM64 development build and native smoke exercised, including the [toolbar and editing inspector](evidence/desktop-workspace-redesign.md). Windows gate pending. [Evidence](evidence/milestone-0.3.md) |
+| 0.3 | Native shell Tauri, React design system, menus/dialogs, tabs | macOS ARM64 development build and native smoke exercised, including the [toolbar and editing inspector](evidence/desktop-workspace-redesign.md) and [native menus and task ribbon](evidence/desktop-task-menus.md). Windows gate pending. [Evidence](evidence/milestone-0.3.md) |
 | 0.4 | PDF selectable text, thumbnails, outline, search, tile cache | Native macOS selection, search, outline, thumbnails and viewport tiles exercised. Rotated glyph bounds and 100-page navigation measured. [Large PDF qualification](evidence/large-pdf-viewer.md) covers reading mode through 5,000 pages. [Evidence](evidence/milestone-0.4.md) |
 | 0.5 | Markdown source/split/WYSIWYG AST, assets/math/tables | Native macOS source/split/visual edits, PNG containment, math, tables, undo and exact Save As bytes exercised. [Evidence](evidence/milestone-0.5.md) |
 | 0.6 | PDF annotation and organize, merge/split/crop/rotate | macOS native editing, atomic Save As, undo/redo and independent output reopen exercised. [Evidence](evidence/milestone-0.6.md) |

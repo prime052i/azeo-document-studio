@@ -8,8 +8,13 @@ import type { PrintSettings, PrintDestination } from "./PrintPanel";
 import type { PdfEdit, PdfState } from "./pdfEdits";
 import type { MarkdownHistory } from "./markdownModel";
 
-export type ActionId = "open" | "save" | "export" | "close" | "previousTab" | "nextTab";
-export type Action = { id: ActionId; label: string; shortcut: string };
+export const editTools = ["objects","ocr","rotate","crop","arrange","merge","layers","highlight","note","review","form"] as const satisfies readonly EditTool[];
+export type ViewerCommand = "find" | "sidebar" | "thumbnails" | "outline" | "goToPage";
+export type ActionId = EditTool | ExportProfile | ViewerCommand | "open" | "save" | "export" | "print" | "close"
+  | "previousTab" | "nextTab" | "undoDocument" | "redoDocument" | "fit" | "width" | "actual"
+  | "firstPage" | "previousPage" | "nextPage" | "lastPage" | "source" | "split" | "visual"
+  | "compare" | "sign" | "verify" | "redact" | "encrypt" | "guide";
+export type Action = { id: ActionId; group: string; label: string; shortcut: string | null };
 export type ExportProfile = "markdown" | "word-fixed" | "word-semantic" | "excel-us" | "excel-de" | "powerpoint" | "html" | "epub";
 export type Opened = { id: string; name: string; kind: "pdf" | "markdown"; pages: number; viewer_only: boolean; layout: boolean; signing: boolean; ocr_languages: string[]; export_profiles: ExportProfile[]; text: string | null };
 export type Tab = Opened & PdfState & { editTool: EditTool; editingPdf:boolean; draft: string; page: number; zoom: string; editorMode: "source" | "split" | "visual"; history: MarkdownHistory; assetRevision: number };
@@ -78,11 +83,28 @@ export function dirty(tab: Tab) {
 
 export function available(tabs: Tab[], active: Tab | undefined, busy: boolean): ActionId[] {
   if (busy) return [];
-  const ids: ActionId[] = tabs.length < 8 ? ["open"] : [];
-  if (active) ids.push("close");
-  if (active && !active.viewer_only) ids.push(active.kind === "pdf" ? "export" : "save");
-  if (active?.kind === "markdown") ids.push("export");
-  if (active?.kind === "pdf" && active.pdfDirty) ids.push("save");
+  const ids: ActionId[] = ["guide"];
+  if (tabs.length < 8) ids.push("open");
   if (tabs.length > 1) ids.push("previousTab", "nextTab");
+  if (!active) return ids;
+  ids.push("close");
+  if (active.kind === "markdown") {
+    ids.push("save", "export", "print", "source", "split", "visual", "html", "epub");
+    if (active.history.canUndo) ids.push("undoDocument");
+    if (active.history.canRedo) ids.push("redoDocument");
+    return ids;
+  }
+  ids.push("find", "goToPage", "sidebar", "thumbnails", "outline", "fit", "width", "actual");
+  if (active.page > 0) ids.push("previousPage", "firstPage");
+  if (active.page + 1 < active.pages) ids.push("nextPage", "lastPage");
+  if (active.viewer_only) return ids;
+  ids.push("print", "export", "markdown", ...active.export_profiles, "redact", "encrypt");
+  const secondPdf = tabs.some(t => t.id !== active.id && t.kind === "pdf" && !t.viewer_only);
+  ids.push(...editTools.filter(tool => (tool !== "ocr" || active.ocr_languages.length > 0) && (tool !== "merge" || secondPdf)));
+  if (secondPdf) ids.push("compare");
+  if (active.signing) ids.push("sign", "verify");
+  if (active.pdfDirty) ids.push("save");
+  if (active.canUndoPdf) ids.push("undoDocument");
+  if (active.canRedoPdf) ids.push("redoDocument");
   return ids;
 }

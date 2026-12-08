@@ -5,16 +5,17 @@ export type SignatureReport = {
   coverage: string; modification: string; trust: string; revocation: string;
 };
 type Props = {
+  initialMode: "sign" | "verify";
   close: () => void;
   busy: boolean;
   sign: (passphrase: string) => void;
   verify: (root: boolean, crl: boolean) => Promise<SignatureReport[] | null>;
 };
 
-export function CertificatePanel({ close, busy, sign, verify }: Props) {
+export function CertificatePanel({ close, busy, sign, verify, initialMode }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const password = useRef<HTMLInputElement>(null);
-  const [mode, setMode] = useState("verify");
+  const [mode, setMode] = useState<string>(initialMode);
   const [root, setRoot] = useState(false), [crl, setCrl] = useState(false);
   const [reports, setReports] = useState<SignatureReport[] | null>(null);
   const [message, setMessage] = useState("");

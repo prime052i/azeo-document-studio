@@ -5,9 +5,9 @@ import type { Region } from "./pdfEdits";
 export type PrivacyAction = {kind:"sign";passphrase:string} | {kind:"encrypt";user_password:string;owner_password:string;allow_print:boolean;allow_copy:boolean}
   | {kind:"redact";regions:{page:number;rect:Region}[]};
 
-export function PrivacyPanel({tab,close,save}:{tab:Tab;close:()=>void;save:(action:PrivacyAction)=>void}) {
+export function PrivacyPanel({tab,close,save,initialMode}:{tab:Tab;initialMode:"redact"|"encrypt";close:()=>void;save:(action:PrivacyAction)=>void}) {
   const dialog=useRef<HTMLDialogElement>(null);
-  const [mode,setMode]=useState("redact"), [page,setPage]=useState(tab.page);
+  const [mode,setMode]=useState<string>(initialMode), [page,setPage]=useState(tab.page);
   const [rect,setRect]=useState<Region>([.1,.1,.5,.2]);
   const [regions,setRegions]=useState<{page:number;rect:Region}[]>([]);
   const [image,setImage]=useState(""),[error,setError]=useState("");

@@ -17,12 +17,61 @@
     const tabs = [...document.querySelectorAll("[role=tab]")];
     const pdf = tabs.find(t => t.textContent.includes("PDF"));
     const md = tabs.find(t => t.textContent.includes("MD"));
+    const nativeMenu = (id, perform=false) => invoke("smoke_menu_command", {id, perform});
+    if (pdf?.textContent.includes("Menu sample.pdf")) {
+      const category = name => [...document.querySelectorAll(".ribbon-tabs button")].find(b => b.textContent === name);
+      const command = id => document.querySelector('[data-command="' + id + '"]');
+      category("Review").click();
+      await until(() => command("note") && !command("note").disabled, "review ribbon");
+      command("note").click();
+      await until(() => $(".pdf-editor select")?.value === "note", "ribbon note inspector");
+      expect(command("compare").disabled, "compare needs a second PDF");
+      const thumbnail = $('.pages button[aria-label="Page 2"]');
+      thumbnail.focus();
+      thumbnail.dispatchEvent(new KeyboardEvent("keydown", {key:"F10", shiftKey:true, bubbles:true}));
+      await until(() => $('[role=menuitem]') === document.activeElement, "keyboard thumbnail context menu");
+      const contextCrop = [...document.querySelectorAll('[role=menuitem]')].find(b => b.textContent === "Crop page");
+      contextCrop.click();
+      await until(() => $(".pdf-editor select")?.value === "crop" && $(".paper")?.alt.endsWith("page 2"), "context command targets selected page");
+      pdf.dispatchEvent(new MouseEvent("contextmenu",{bubbles:true,clientX:150,clientY:70}));
+      await until(() => $('[role=menu]'), "tab context menu");
+      key($('[role=menuitem]:not(:disabled)'), "Escape");
+      await until(() => !$('[role=menu]') && document.activeElement === pdf, "dismiss and restore tab focus");
+      if (navigator.userAgent.includes("Macintosh")) await invoke("smoke_capture_editor");
+      if (navigator.userAgent.includes("Macintosh")) {
+        await until(() => nativeMenu("lastPage"), "native page menu enabled");
+        await nativeMenu("lastPage", true);
+        await until(() => $(".paper")?.alt.endsWith("page 3"), "native last page");
+        await until(async () => !await nativeMenu("nextPage"), "native page boundary");
+        await nativeMenu("encrypt", true);
+        await until(() => $("dialog[open] select")?.value === "encrypt", "native protection menu");
+        await until(async () => !await nativeMenu("close"), "modal blocks document menus");
+        [...document.querySelectorAll("dialog button")].find(b => b.textContent === "Close").click();
+        await until(() => nativeMenu("word-semantic"), "native convert menu restored");
+        await invoke("smoke_select_export"); await nativeMenu("word-semantic", true);
+      } else {
+        category("Convert").click();
+        await until(() => command("word-semantic"), "convert ribbon");
+        await invoke("smoke_select_export"); command("word-semantic").click();
+      }
+      await until(() => $("footer [role=status]").textContent === "Saved Calibration.docx", "direct Word export");
+      md.click(); category("View").click();
+      await until(() => command("split") && !command("split").disabled, "Markdown view commands");
+      command("split").click(); await until(() => $(".preview-pane") && $("#source"), "Markdown split");
+      category("Help").click(); await until(() => command("guide"), "Help category");
+      command("guide").click(); await until(() => $("#guide-title"), "offline guide");
+      await invoke("smoke_result", {passed:true, detail:"Ribbon, native page/protect/convert commands, modal state, Word output, Markdown views and Help"}); return;
+    }
     if (md?.textContent.includes("Diagnostic fixture.md")) {
       await until(()=>$("[role=alert]")?.textContent.includes("The PDF page tree could not be read"),"specific input error");
       expect($(".paper").naturalWidth > 0,"valid PDF remains open");
       await invoke("smoke_result",{passed:true,detail:"Truncated input reported with a specific reason; valid PDF remains open"});return;
     }
     if (pdf?.textContent.includes("Large viewer sample.pdf")) {
+      if (navigator.userAgent.includes("Macintosh")) {
+        await until(() => nativeMenu("find"), "reading mode find");
+        for (const id of ["print","encrypt","rotate","word-semantic"]) expect(!await nativeMenu(id), "reading mode disables " + id);
+      }
       const pageIsReady = number => $(".paper")?.naturalWidth > 0 &&
         $(".paper").alt.endsWith(", page " + number) &&
         $(".text-layer text")?.textContent === "Reader qualification page " + number;
