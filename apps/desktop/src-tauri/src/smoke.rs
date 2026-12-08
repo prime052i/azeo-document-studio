@@ -74,7 +74,10 @@ pub fn smoke_select_export(selection: tauri::State<'_, ExportSelection>) {
     selection.0.store(true, Ordering::Release);
 }
 
-pub fn take_export_selection(window: &WebviewWindow) -> Option<std::path::PathBuf> {
+pub fn take_export_selection(
+    window: &WebviewWindow,
+    kind: super::Kind,
+) -> Option<std::path::PathBuf> {
     if window
         .state::<ExportSelection>()
         .0
@@ -82,7 +85,12 @@ pub fn take_export_selection(window: &WebviewWindow) -> Option<std::path::PathBu
         && std::env::var_os("AZEO_SMOKE_INTERACTIVE").is_none()
     {
         let folder = std::env::var_os("AZEO_SMOKE_FOLDER").expect("test folder");
-        return Some(std::path::PathBuf::from(folder).join("Calibration.zip"));
+        let name = if kind == super::Kind::Pdf {
+            "Calibration.zip"
+        } else {
+            "Review-copy.md"
+        };
+        return Some(std::path::PathBuf::from(folder).join(name));
     }
     None
 }
@@ -101,4 +109,28 @@ pub fn smoke_open_shortcut() -> Result<bool, String> {
         NSEventType::KeyDown, NSPoint::new(0.0, 0.0), NSEventModifierFlags::Command, 0.0, 0, None, &key, &key, false, 31
     ).ok_or("Cannot construct shortcut event")?;
     Ok(menu.performKeyEquivalent(&event))
+}
+
+#[cfg(target_os = "macos")]
+#[tauri::command]
+pub fn smoke_capture_editor(window: WebviewWindow) -> Result<(), String> {
+    if std::env::var_os("AZEO_SMOKE_CAPTURE_EDITOR").is_none() {
+        return Ok(());
+    }
+    use objc2_app_kit::NSWindow;
+    objc2::MainThreadMarker::new().ok_or("Window capture needs the AppKit thread")?;
+    let handle = window.ns_window().map_err(|e| e.to_string())?;
+    // The test shell owns this window throughout the synchronous capture.
+    let number = unsafe { &*handle.cast::<NSWindow>() }.windowNumber();
+    let folder = std::env::var_os("AZEO_SMOKE_FOLDER").ok_or("Missing capture folder")?;
+    let status = std::process::Command::new("/usr/sbin/screencapture")
+        .args(["-x", "-l", &number.to_string()])
+        .arg(std::path::PathBuf::from(folder).join("editor.png"))
+        .status()
+        .map_err(|_| "Window capture failed")?;
+    if status.success() {
+        Ok(())
+    } else {
+        Err("Window capture failed".into())
+    }
 }

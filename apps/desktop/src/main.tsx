@@ -2,6 +2,8 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { listen } from "@tauri-apps/api/event";
 import { available, desktop, dirty, type Action, type ActionId, type Opened, type Tab } from "./workspace";
+import { MarkdownHistory } from "./markdownModel";
+import { MarkdownEditor } from "./MarkdownEditor";
 import { ViewerData } from "./viewerData";
 import { PdfView } from "./PdfView";
 import "./style.css";
@@ -38,7 +40,7 @@ function Workspace() {
     }
   }, [activeId, tabs]);
   function add(opened: Opened) {
-    const tab = { ...opened, draft: opened.text ?? "", page: 0, zoom: "fit" };
+    const tab: Tab = { ...opened, draft: opened.text ?? "", page: 0, zoom: "fit", editorMode:"source", history:new MarkdownHistory(), assetRevision:0 };
     setTabs(current => [...current, tab]); focusTab(tab.id);
     setStatus("Opened " + tab.name);
   }
@@ -88,7 +90,7 @@ function Workspace() {
         setStatus(id === "save" ? "Saving Markdown…" : "Exporting Markdown package…");
         const saved = await desktop.save(target.id, target.kind === "markdown" ? target.draft : null);
         if (!saved) { setStatus("Save cancelled"); return; }
-        if (target.kind === "markdown") change(target.id, { name: saved, text: target.draft });
+        if (target.kind === "markdown") change(target.id, { name: saved, text: target.draft, assetRevision:target.assetRevision+1 });
         setStatus("Saved " + saved);
       }
     } catch (err) { setError(String(err)); setStatus("Operation failed"); }
@@ -155,9 +157,7 @@ function Workspace() {
       </div>
       <section role="tabpanel" id="document-panel" aria-labelledby={"tab-" + active.id}>
         {active.kind === "pdf" ? <PdfView key={active.id} tab={active} data={viewerData} change={patch => change(active.id, patch)} /> :
-          <div className="editor"><label htmlFor="source">Markdown source</label>
-            <textarea id="source" spellCheck={false} readOnly={busy} value={active.draft}
-              onChange={e => change(active.id, { draft: e.target.value })}/></div>}
+          <MarkdownEditor key={active.id} tab={active} busy={busy} change={patch => change(active.id, patch)}/>}
       </section>
     </> : <section className="empty">
       <div className="empty-sheet" aria-hidden="true"><i/><i/><i/></div>

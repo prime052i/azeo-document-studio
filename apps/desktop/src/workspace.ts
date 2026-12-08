@@ -1,9 +1,11 @@
 import { invoke } from "@tauri-apps/api/core";
 
+import type { MarkdownHistory } from "./markdownModel";
+
 export type ActionId = "open" | "save" | "export" | "close" | "previousTab" | "nextTab";
 export type Action = { id: ActionId; label: string; shortcut: string };
 export type Opened = { id: string; name: string; kind: "pdf" | "markdown"; pages: number; text: string | null };
-export type Tab = Opened & { draft: string; page: number; zoom: string };
+export type Tab = Opened & { draft: string; page: number; zoom: string; editorMode: "source" | "split" | "visual"; history: MarkdownHistory; assetRevision: number };
 
 export const desktop = {
   ready: () => invoke<Action[]>("workspace_ready"),
@@ -11,6 +13,7 @@ export const desktop = {
   open: () => invoke<Opened | null>("open_document"),
   pending: () => invoke<Opened | null>("open_pending"),
   render: (id: string, index: number) => invoke<ArrayBuffer>("render_page", { id, index }),
+  image: (id: string, relative: string) => invoke<ArrayBuffer>("markdown_image", { id, relative }),
   save: (id: string, text: string | null) => invoke<string | null>("save_document", { id, text }),
   close: (id: string) => invoke<void>("close_document", { id }),
   discard: () => invoke<boolean>("confirm_discard"),

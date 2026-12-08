@@ -79,6 +79,41 @@
     await until(() => $("[role=status]").textContent === "Saved Calibration.zip", "selected destination and package export");
     key(pdf, "ArrowLeft");
     await until(() => $("#source") && md.getAttribute("aria-selected") === "true", "tab keyboard navigation");
+    setValue($(".editor-bar select"), "split", "change");
+    await until(() => $(".md-preview th")?.textContent === "Phase" && $(".md-preview math")
+      && $(".md-picture img")?.naturalWidth === 7, "structured table, MathML and relative PNG");
+    expect(!$(".md-preview script") && !window.unsafeMarkdown && !$('.md-preview img[src^="http"]'), "safe offline Markdown preview");
+    await until(() => $(".md-preview").textContent.includes("Preview supports relative PNG"), "remote image refused");
+    if (navigator.userAgent.includes("Macintosh")) await invoke("smoke_capture_editor");
+    $(".md-block").click();
+    expect($("#source").value.substring($("#source").selectionStart,$("#source").selectionEnd) === "# Review", "split selects mapped block");
+    setValue($(".editor-bar select"), "visual", "change");
+    await until(() => $(".md-preview h1 [contenteditable]"), "visual heading editor");
+    const heading = $(".md-preview h1 [contenteditable]");
+    heading.focus(); heading.textContent = "Reviewed"; heading.dispatchEvent(new InputEvent("input",{bubbles:true}));
+    await until(() => md.querySelector(".dirty"), "visual edit updates source");
+    $(".editor-bar button").click();
+    await until(() => $(".md-preview h1").textContent === "Review", "undo visual edit");
+    $(".editor-bar button:last-of-type").click();
+    await until(() => $(".md-preview h1").textContent === "Reviewed", "redo visual edit");
+    const cell = $(".md-preview tbody tr td:last-child [contenteditable]");
+    cell.textContent = "3"; cell.dispatchEvent(new InputEvent("input",{bubbles:true}));
+    const tool = label => [...document.querySelectorAll(".inline-tool")].find(b => b.textContent === label);
+    tool("Edit equation").click();
+    await until(() => $(".md-properties textarea"), "equation property dialog");
+    setValue($(".md-properties textarea"), "x^3", "input");
+    $(".md-properties button.primary").click();
+    await until(() => !$(".md-properties") && $(".md-preview math")?.textContent.includes("3"), "updated equation renders");
+    tool("Image properties").click();
+    await until(() => $(".md-properties input"), "image property dialog");
+    setValue($(".md-properties label:nth-of-type(2) input"), "Figure", "input");
+    $(".md-properties button.primary").click();
+    await until(() => $(".md-picture img")?.alt === "Figure", "updated alternative text");
+    setValue($(".editor-bar select"), "source", "change");
+    await until(() => $("#source")?.value.startsWith("# Reviewed\n"), "source reflects visual edit");
+    await invoke("smoke_select_export");
+    $(".tools button:last-child").click();
+    await until(() => $("footer [role=status]")?.textContent === "Saved Review-copy.md", "native Markdown Save As");
     const source = $("#source");
     const edited = source.value + "\nEdited in native smoke.";
     Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set.call(source, edited);
@@ -105,6 +140,6 @@
       await until(() => invoke("smoke_dismiss_sheet", {discard:true}), "discard sheet");
       await until(() => document.querySelectorAll("[role=tab]").length === 1, "discard closes only target");
     }
-    await invoke("smoke_result", {passed:true, detail:"document tabs, thumbnails, outline, two search results, glyph highlights, text selection, detail tile, keyboard navigation, draft retention, responsive layout, devicePixelRatio=" + devicePixelRatio});
+    await invoke("smoke_result", {passed:true, detail:"document tabs, thumbnails, outline, two search results, glyph highlights, text selection, detail tile, Markdown split and visual editing, math, table, image, undo/redo, Save As, keyboard navigation, draft retention, responsive layout, devicePixelRatio=" + devicePixelRatio});
   } catch (error) { await invoke("smoke_result", {passed:false, detail:String(error)}); }
 })();

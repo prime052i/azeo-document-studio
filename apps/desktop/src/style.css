@@ -68,3 +68,22 @@ footer{display:flex;justify-content:space-between;align-items:center;gap:10px;mi
 @media(max-width:1024px){.pages{display:none}}
 @media(max-width:760px){header{padding:8px 12px;flex-wrap:wrap;gap:8px}.tools{flex-wrap:wrap}.brand{font-size:15px}.paper-area{padding:12px}}
 @media(pointer:coarse){button,select{min-height:44px}}
+.editor-bar{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:7px 16px;border-bottom:1px solid var(--line)}
+.editor-bar label{display:flex;gap:6px;align-items:center;border:0;padding:0;margin:0}.editor-bar label:last-child:not(:first-child){margin-left:auto}
+.editor-panes{display:flex;min-height:0;flex:1;overflow:hidden}.editor-panes textarea,.preview-pane{flex:1 1 0;min-width:0}
+.preview-pane{min-height:0;background:white}.editor-panes textarea+.preview-pane{border-left:1px solid var(--line)}
+.md-preview{height:100%;padding:16px clamp(16px,3vw,48px);overflow:auto;line-height:1.55;overflow-wrap:anywhere;color:#23384b}
+.md-preview h1,.md-preview h2,.md-preview h3{line-height:1.18;letter-spacing:-.02em}
+.md-preview h1{font-size:1.9rem}.md-preview h2{font-size:1.5rem}.md-preview table{border-collapse:collapse}
+.md-preview td,.md-preview th{border:1px solid var(--line);padding:5px 10px}.md-preview th{background:var(--surface)}
+.md-preview code{font: .94em ui-monospace,monospace;background:#eef2f5}.md-preview pre,.md-verbatim{white-space:pre-wrap}
+.md-preview blockquote{margin-left:0;padding-left:14px;border-left:3px solid var(--line)}.md-link{color:var(--accent)}
+.md-picture img{max-width:100%;height:auto}.md-picture span{color:var(--muted);font-size:.9em}
+.md-editable:focus{outline:2px solid var(--accent);outline-offset:2px}
+@media(max-width:760px){.editor-panes:has(.preview-pane) textarea{padding:12px}.md-preview{padding:12px}}
+.inline-tool{margin-inline-start:5px;min-height:28px;padding:3px 7px;font-size:12px}
+.md-properties{min-width:min(350px,85vw);color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:20px}
+.md-properties::backdrop{background:#10273b55}.md-properties h2{margin:0 0 12px;font-size:19px}
+.md-properties label{display:grid;gap:4px;margin:8px 0;padding:0;border:0}
+.md-properties input,.md-properties textarea{font:inherit;padding:6px;min-height:34px;border:1px solid var(--line)}
+.md-properties textarea{height:80px}.md-properties div{display:flex;justify-content:flex-end;gap:6px;margin-top:12px}

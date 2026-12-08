@@ -8,6 +8,7 @@
     "frontendDist": [
       "../dist/index.html",
       "../dist/workspace.js",
+      "../dist/katex.js",
       "../dist/workspace.css"
     ]
   },

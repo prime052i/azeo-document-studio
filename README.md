@@ -18,7 +18,7 @@ Open http://127.0.0.1:8765 if the browser does not open. Stop with Ctrl+C. Use o
 
 ## Implemented
 
-- Native desktop tabs for PDFs and Markdown, system menus and file panels, PDF navigation, Markdown editing and package export.
+- Native desktop tabs, PDF search and text selection, thumbnails, outline navigation and tiled detail zoom. Markdown supports source, split and visual views with local PNGs, equations and table cells. [Desktop usage](apps/desktop/README.md)
 - Real PDF page rendering and navigation; native text and heuristic table extraction.
 - Markdown authoring, safe basic preview, open/save, browser print, basic text PDF export.
 - PDF → Markdown ZIP containing the source PDF, per-page PNGs, text, tables and a manifest. The versioned document model maps native lines, detected tables and image references to exact Markdown ranges and source-page coordinates.
@@ -28,7 +28,7 @@ Open http://127.0.0.1:8765 if the browser does not open. Stop with Ctrl+C. Use o
 
 ## Not implemented
 
-Native signed desktop installers, advanced PDF editing, searchable OCR, semantic layout reconstruction, isolated figure extraction, LaTeX recognition, editable slide reconstruction, PDF signatures/redaction, PDF/A, real printer-driver integration, robust cross-platform print pipeline, project persistence, restricted worker sandboxing and commercial accessibility/performance/security qualification. Preview intentionally blocks remote and local image links; exported Markdown references included images. Tables may duplicate page text; Office exports are not faithful reconstruction. Excel cell values are strings to avoid formula injection. Basic PDF export does not implement Markdown tables/math/images. No cloud calls or AI models.
+Native signed desktop installers, advanced PDF editing, searchable OCR, semantic layout reconstruction, isolated figure extraction, LaTeX recognition, editable slide reconstruction, PDF signatures/redaction, PDF/A, real printer-driver integration, robust cross-platform print pipeline, project persistence, restricted worker sandboxing and commercial accessibility/performance/security qualification. The browser preview blocks image loading. The native editor previews static PNGs from the opened Markdown folder. Exported Markdown packages include their page images. Tables may duplicate page text; Office exports are not faithful reconstruction. Excel cell values are strings to avoid formula injection. Basic PDF export does not implement Markdown tables/math/images. No cloud calls or AI models.
 
 ## Verify
 

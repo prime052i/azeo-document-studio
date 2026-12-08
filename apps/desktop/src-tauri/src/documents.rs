@@ -41,6 +41,7 @@ pub struct Document {
     // Dropping the last handle removes the private snapshot.
     folder: Arc<TempDir>,
     viewer: Arc<Viewer>,
+    pub asset_root: Option<Arc<cap_std::fs::Dir>>,
 }
 
 #[derive(Default)]
@@ -105,6 +106,7 @@ impl Documents {
                     .to_string_lossy()
                     .into_owned();
                 doc.origin = path.canonicalize().unwrap_or(path);
+                doc.asset_root = crate::markdown_assets::root(&doc.origin);
             }
         }
     }
@@ -155,11 +157,13 @@ pub fn snapshot(path: &Path) -> Result<(Document, Option<String>), String> {
         kind,
         folder: Arc::new(folder),
         viewer: Arc::default(),
+        asset_root: None,
         pages: 0,
     };
     let file = File::open(&doc.origin).map_err(|_| "Cannot open the selected file.")?;
     let mut bounded = file.take(limit + 1);
     let text = if kind == Kind::Markdown {
+        doc.asset_root = crate::markdown_assets::root(&doc.origin);
         let mut bytes = Vec::new();
         bounded
             .read_to_end(&mut bytes)

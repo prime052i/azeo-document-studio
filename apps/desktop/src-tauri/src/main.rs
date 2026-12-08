@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 mod documents;
+mod markdown_assets;
 mod menus;
 #[cfg(feature = "native-smoke")]
 mod smoke;
@@ -99,9 +100,31 @@ async fn viewer_query(
     Ok(tauri::ipc::Response::new(data))
 }
 
-async fn select_output(panel: AsyncFileDialog, _window: &WebviewWindow) -> Option<PathBuf> {
+#[tauri::command]
+async fn markdown_image(
+    sessions: State<'_, Sessions>,
+    id: String,
+    relative: String,
+) -> Result<tauri::ipc::Response, String> {
+    let doc = session(&sessions, &id)?;
+    let root = doc
+        .asset_root
+        .clone()
+        .ok_or("The document has no available image folder.")?;
+    let bytes =
+        tauri::async_runtime::spawn_blocking(move || markdown_assets::read(&root, &relative))
+            .await
+            .map_err(|_| "Image preview interrupted.")??;
+    Ok(tauri::ipc::Response::new(bytes))
+}
+
+async fn select_output(
+    panel: AsyncFileDialog,
+    _window: &WebviewWindow,
+    _kind: Kind,
+) -> Option<PathBuf> {
     #[cfg(feature = "native-smoke")]
-    if let Some(path) = smoke::take_export_selection(_window) {
+    if let Some(path) = smoke::take_export_selection(_window, _kind) {
         return Some(path);
     }
     panel.save_file().await.map(|file| file.path().to_owned())
@@ -139,7 +162,7 @@ async fn save_document(
         }
         _ => return Err("Invalid output or Markdown exceeds 2 MiB.".into()),
     };
-    let Some(path) = select_output(panel, &window).await else {
+    let Some(path) = select_output(panel, &window, doc.kind).await else {
         return Ok(None);
     };
     let valid = match doc.kind {
@@ -296,6 +319,7 @@ fn main() {
             open_pending,
             render_page,
             viewer_query,
+            markdown_image,
             save_document,
             close_document,
             confirm_discard,
@@ -308,6 +332,8 @@ fn main() {
             smoke::smoke_result,
             #[cfg(all(feature = "native-smoke", target_os = "macos"))]
             smoke::smoke_dismiss_sheet,
+            #[cfg(all(feature = "native-smoke", target_os = "macos"))]
+            smoke::smoke_capture_editor,
             #[cfg(feature = "native-smoke")]
             smoke::smoke_select_export,
             #[cfg(all(feature = "native-smoke", target_os = "macos"))]

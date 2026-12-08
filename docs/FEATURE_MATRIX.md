@@ -28,11 +28,11 @@ Status: B = baseline implemented, partial or limited as described; P = planned; 
 | PDF-22 | PDF/A, PDF/X, preflight/color | R | external validator, ICC/profile handling |
 | PDF-23 | Compare text and visual differences | P | alignment across changed page counts |
 | PDF-24 | Scan/import camera and scanner | R | native scanner APIs or imported images |
-| MD-01 | Markdown source open/edit/save | B | browser and native source editor, system text undo, native Save As |
-| MD-02 | Preview headings/tables/code | B | basic safe preview, images/links disabled |
-| MD-03 | WYSIWYG/split/outline | P | loss-aware AST, bidirectional scroll |
-| MD-04 | Math/diagrams/citations | P | safe render and references |
-| MD-05 | Visual table and asset editor | P | native clipboard, relative assets |
+| MD-01 | Markdown source open/edit/save | B | browser and native source editor, native per-tab undo/redo and Save As |
+| MD-02 | Preview headings/tables/code | B | Native safe AST preview with tables, equations and bounded local PNGs. Links stay inert. Browser has basic preview. |
+| MD-03 | WYSIWYG/split/outline | B | Source, split, visual text editing, headings and synchronized panes. Edits validate the surrounding syntax tree. [Evidence](evidence/milestone-0.5.md) |
+| MD-04 | Math/diagrams/citations | B | Native local MathML rendering and LaTeX editing. Diagram execution and citation processing pending. |
+| MD-05 | Visual table and asset editor | B | Edit table cell text, PNG paths and alternative text. Grid restructuring and asset imports pending. |
 | MD-06 | Git diff, versions, project library | P | conflict detection and history |
 | CV-01 | PDF → Markdown | B | ZIP with native line/table bounds, Markdown ranges, hashed page PNGs and source PDF. macOS ARM64 core/API and Chrome export verified ([evidence](evidence/milestone-0.2.md)) |
 | CV-02 | PDF → Word | B | text lines/tables or page images, not faithful layout |

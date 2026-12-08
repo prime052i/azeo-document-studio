@@ -1,6 +1,6 @@
 # Native desktop workspace
 
-The Tauri 2 development shell opens up to eight local PDF and UTF-8 Markdown documents. Each tab keeps its page, zoom or draft. The File menu and toolbar open native file panels. PDF export calls the same versioned Markdown package adapter as the browser. Markdown Save As writes a separate file. The default PDF viewer offers page navigation and fit modes. Browser preview, Office exports and browser print remain available via the repository's Python entry point.
+The Tauri 2 development shell opens up to eight local PDF and UTF-8 Markdown documents. Each tab keeps its page, zoom or draft. The File menu and toolbar open native file panels. PDF export calls the same versioned Markdown package adapter as the browser. Markdown Save As writes a separate file. The PDF viewer supports native text selection, document search, thumbnails, outline and tiled detail zoom. Browser preview, Office exports and browser print remain available via the repository's Python entry point.
 
 ## Build and run
 
@@ -23,7 +23,10 @@ The shell embeds its compiled React assets. The PDF adapter is a sibling executa
 - Use File → Open document or Cmd/Ctrl+O. The app also accepts local filenames as launch arguments.
 - Use the tab strip or Ctrl+Tab to switch documents. In the focused tab strip, Left/Right and Home/End move focus and selection. Delete closes the focused tab. Drag a tab to reorder it.
 - In the focused PDF canvas, use Page Up/Down and Home/End. Export Markdown package writes a ZIP containing the original PDF, page evidence and the 0.2 source map.
-- Edit Markdown as UTF-8 source and use Cmd/Ctrl+S to choose a destination. Open source files are protected. Closing an edited tab or quitting with unsaved work prompts for confirmation. Crash recovery remains a later milestone.
+- Use Find or Cmd/Ctrl+F in a PDF to search native text across its pages. Enter and Shift+Enter navigate matches. Choose Outline in the navigation panel for local bookmarks. Detail zoom fetches tiles as you pan.
+- In Markdown, use the View selector for Source, Split or Visual. Split pairs the source with a read-only preview. Click a preview block to select its source and use the heading selector to jump within the document. Sync panes links their scroll positions.
+- Visual mode edits single-line text directly, including headings and table cells. Edit equation changes LaTeX. Image properties edits the reference and alternative text. Static PNG previews resolve relative to the Markdown file. The source view preserves other formats and raw syntax. Undo and Redo work across view changes within each tab.
+- Edit Markdown as UTF-8 and use Cmd/Ctrl+S to choose a destination. Open source files are protected. Closing an edited tab or quitting with unsaved work prompts for confirmation. Crash recovery remains a later milestone.
 
 ## Verification
 
