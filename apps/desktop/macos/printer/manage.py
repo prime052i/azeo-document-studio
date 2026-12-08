@@ -61,6 +61,14 @@ def install(app: Path) -> None:
     st = INBOX.lstat()
     if INBOX.is_symlink() or not INBOX.is_dir() or st.st_uid != os.getuid() or st.st_mode & 0o077:
         raise ValueError("Print Inbox must be a private directory owned by this account")
+    state = INBOX / ".capture-state"
+    state.mkdir(mode=0o700, exist_ok=True)
+    if state.is_symlink() or not state.is_dir() or state.stat().st_uid != os.getuid() or state.stat().st_mode & 0o077:
+        raise ValueError("Invalid print receipt directory")
+    epoch = state / "started"
+    if not epoch.exists():
+        with epoch.open("xb"):
+            pass
     AGENT.parent.mkdir(mode=0o700, exist_ok=True)
     created_queue = created_agent = False
     try:

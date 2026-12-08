@@ -70,7 +70,23 @@ static bool publish_document(int id, const char *user, int number, const char *t
     return ok;
 }
 
-static bool capture(const cups_job_t *job, const char *user) {
+static bool release_job(int id, const char *user) {
+    ipp_t *reply = cupsDoRequest(CUPS_HTTP_DEFAULT, job_request(IPP_OP_RELEASE_JOB, id, user), "/jobs/");
+    bool ok = reply && ippGetStatusCode(reply) <= IPP_STATUS_OK_EVENTS_COMPLETE;
+    if (reply) ippDelete(reply);
+    return ok;
+}
+
+static bool capture(const cups_job_t *job, const char *user, int state) {
+    // CUPS job IDs can repeat after a scheduler reset. Pair them with creation time.
+    char receipt[96];
+    snprintf(receipt, sizeof receipt, "%d-%lld.done", job->id, (long long)job->creation_time);
+    struct stat existing;
+    if (!fstatat(state, receipt, &existing, AT_SYMLINK_NOFOLLOW)) {
+        return S_ISREG(existing.st_mode) &&
+               (job->state == IPP_JSTATE_COMPLETED || release_job(job->id, user));
+    }
+    if (errno != ENOENT) return false;
     ipp_t *attrs = cupsDoRequest(CUPS_HTTP_DEFAULT, job_request(IPP_OP_GET_JOB_ATTRIBUTES, job->id, user), "/jobs/");
     if (!attrs) return false;
     const char *owner = attribute(attrs, "job-originating-user-name", IPP_TAG_NAME);
@@ -78,7 +94,8 @@ static bool capture(const cups_job_t *job, const char *user) {
     const char *hold = attribute(attrs, "job-hold-until", IPP_TAG_KEYWORD);
     uuid_t uuid;
     int documents = integer(attrs, "number-of-documents", 0);
-    bool ok = owner && !strcmp(owner, user) && hold && !strcmp(hold, "indefinite") &&
+    bool ok = owner && !strcmp(owner, user) &&
+              (job->state == IPP_JSTATE_COMPLETED || (hold && !strcmp(hold, "indefinite"))) &&
               token && !strncmp(token, "urn:uuid:", 9) && !uuid_parse(token + 9, uuid) &&
               documents > 0 && documents <= 32 && integer(attrs, "job-k-octets", 0) <= MAX_BYTES / 1024 &&
               integer(attrs, "copies", 1) == 1 && integer(attrs, "number-up", 1) == 1 &&
@@ -96,10 +113,11 @@ static bool capture(const cups_job_t *job, const char *user) {
     ok = fsync(dir) == 0;
     close(dir);
     if (!ok) return false;
-    ipp_t *reply = cupsDoRequest(CUPS_HTTP_DEFAULT, job_request(IPP_OP_RELEASE_JOB, job->id, user), "/jobs/");
-    ok = reply && ippGetStatusCode(reply) <= IPP_STATUS_OK_EVENTS_COMPLETE;
-    if (reply) ippDelete(reply);
-    return ok;
+    int done = openat(state, receipt, O_CREAT | O_EXCL | O_WRONLY | O_NOFOLLOW, 0600);
+    if (done < 0) return false;
+    close(done);
+    if (fsync(state)) return false;
+    return job->state == IPP_JSTATE_COMPLETED || release_job(job->id, user);
 }
 
 int main(int argc, char **argv) {
@@ -112,6 +130,9 @@ int main(int argc, char **argv) {
     struct stat st;
     if (dir < 0 || fstat(dir, &st) || st.st_uid != getuid() || (st.st_mode & 077) || fchdir(dir)) return 2;
     if (flock(dir, LOCK_EX | LOCK_NB)) return errno == EWOULDBLOCK ? 0 : 2;
+    int state = open(".capture-state", O_RDONLY | O_DIRECTORY | O_NOFOLLOW);
+    struct stat epoch;
+    if (state < 0 || fstatat(state, "started", &epoch, AT_SYMLINK_NOFOLLOW) || !S_ISREG(epoch.st_mode)) return 2;
     struct rlimit size = {MAX_BYTES, MAX_BYTES};
     if (setrlimit(RLIMIT_FSIZE, &size)) return 2;
     signal(SIGXFSZ, SIG_IGN);
@@ -119,16 +140,25 @@ int main(int argc, char **argv) {
     cupsSetServer("/private/var/run/cupsd");
     cupsSetUser(account->pw_name);
     cups_job_t *jobs = NULL;
-    int count = cupsGetJobs2(CUPS_HTTP_DEFAULT, &jobs, queue, 1, CUPS_WHICHJOBS_ACTIVE);
+    int count = cupsGetJobs2(CUPS_HTTP_DEFAULT, &jobs, queue, 1, CUPS_WHICHJOBS_ALL);
     bool ok = count >= 0;
     for (int i = 0; i < count; ++i) {
-        if (jobs[i].state == IPP_JSTATE_HELD && jobs[i].dest && !strcmp(jobs[i].dest, queue) &&
-            jobs[i].user && !strcmp(jobs[i].user, account->pw_name) && !capture(&jobs[i], account->pw_name)) {
-            fprintf(stderr, "Job %d remains held. Check PDF input, print options and inbox space.\n", jobs[i].id);
+        if (jobs[i].creation_time < epoch.st_mtime) continue;
+        if ((jobs[i].state == IPP_JSTATE_HELD || jobs[i].state == IPP_JSTATE_COMPLETED) && jobs[i].dest && !strcmp(jobs[i].dest, queue) &&
+            jobs[i].user && !strcmp(jobs[i].user, account->pw_name) && !capture(&jobs[i], account->pw_name, state)) {
+            char notice[96];
+            snprintf(notice, sizeof notice, "Print-job-%d-%lld-needs-attention.txt", jobs[i].id, (long long)jobs[i].creation_time);
+            int fd = open(notice, O_CREAT | O_EXCL | O_NOFOLLOW | O_WRONLY, 0600);
+            if (fd >= 0) {
+                dprintf(fd, "Studio has not delivered all pages for CUPS job %d. Check free space and submit a single-copy PDF with no spooler page-range or N-up options. If the spool file expired, print the original again.\n", jobs[i].id);
+                close(fd);
+            }
+            fprintf(stderr, "PDF delivery incomplete for job %d.\n", jobs[i].id);
             ok = false;
         }
     }
     cupsFreeJobs(count, jobs);
+    close(state);
     close(dir);
     return ok ? 0 : 1;
 }
