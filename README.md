@@ -28,6 +28,7 @@ Open http://127.0.0.1:8765 if the browser does not open. Stop with Ctrl+C. Use o
 - PDF → DOCX semantic content or fixed-layout page sections from the native and browser shells; XLSX detected tables; PPTX page images with optional speaker notes or editable native text, rectangles and straight connectors on supported pages. [PowerPoint coverage](docs/evidence/milestone-0.15.md)
 - Print setup prepares Letter or A4 sheets for a PDF or Markdown draft. Select page ranges, two-up or booklet layout. Open the sheet PDF in the browser or use the macOS system print panel. [Print coverage](docs/evidence/milestone-0.17.md)
 - Edit a supported PDF text run or change the bounds of one image placement. Use **Edit PDF → Edit text or image object** on desktop or **Edit object** in the browser. [Supported objects](docs/evidence/milestone-0.18.md)
+- Fill supported AcroForm text fields, flatten a separate copy, apply a stamp or watermark to a page range, or compress page streams losslessly. [Forms and review](docs/evidence/milestone-0.19.md)
 - Native PDF editing supports rotation, crop, reordering, extraction, merge, text notes and highlights with undo/redo and atomic Save As. The browser organizer and local API also produce edited copies.
 - The development browser uses a session token, localhost binding and file, page, pixel and session limits.
 

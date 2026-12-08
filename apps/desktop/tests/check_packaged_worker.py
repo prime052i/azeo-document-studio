@@ -7,7 +7,7 @@ import tempfile
 from zipfile import ZipFile
 
 
-def check(executable: Path, layout: bool = False, ocr: bool = False, tables: bool = False, equations: bool = False, word: bool = False, excel: bool = False, slides: bool = False, office: bool = False, printing: bool = False, objects: bool = False) -> None:
+def check(executable: Path, layout: bool = False, ocr: bool = False, tables: bool = False, equations: bool = False, word: bool = False, excel: bool = False, slides: bool = False, office: bool = False, printing: bool = False, objects: bool = False, forms: bool = False) -> None:
     fixture = Path(__file__).resolve().parents[3] / "tests/fixtures/native-map-0.1.zip"
     with ZipFile(fixture) as old, tempfile.TemporaryDirectory() as tmp:
         pdf = Path(tmp) / "fixture.pdf"
@@ -65,6 +65,16 @@ def check(executable: Path, layout: bool = False, ocr: bool = False, tables: boo
                     assert doc.tables[0].cell(0,1).text=="-0.82"
                 with ZipFile(result) as word_file:
                     assert word_file.read("customXml/azeo-source-map.xml")
+        if forms:
+            sys.path.insert(0,str(fixture.parents[1]))
+            from form_samples import form_pages
+            pdf.write_bytes(form_pages())
+            subprocess.run([str(executable),"1","fields",str(pdf),str(result),"0"],check=True,timeout=120)
+            assert [f["name"] for f in json.loads(result.read_bytes())]==["Unit","Area"]
+            request.write_text(json.dumps({"kind":"form","values":{"Unit":"Pump 04"},"flatten":True}))
+            subprocess.run([str(executable),"1","edit",str(pdf),str(result),str(request)],check=True,timeout=120)
+            copy=PdfReader(result)
+            assert "/AcroForm" not in copy.root_object and "Pump 04" in copy.pages[0].extract_text()
         if objects:
             from contextlib import closing
             import pypdfium2 as pdfium
@@ -133,4 +143,4 @@ def check(executable: Path, layout: bool = False, ocr: bool = False, tables: boo
 
 
 if __name__ == "__main__":
-    check(Path(sys.argv[1]).resolve(), "--layout" in sys.argv[2:], "--ocr" in sys.argv[2:], "--tables" in sys.argv[2:], "--equations" in sys.argv[2:], "--word" in sys.argv[2:], "--excel" in sys.argv[2:], "--slides" in sys.argv[2:], "--office" in sys.argv[2:], "--print" in sys.argv[2:], "--objects" in sys.argv[2:])
+    check(Path(sys.argv[1]).resolve(), "--layout" in sys.argv[2:], "--ocr" in sys.argv[2:], "--tables" in sys.argv[2:], "--equations" in sys.argv[2:], "--word" in sys.argv[2:], "--excel" in sys.argv[2:], "--slides" in sys.argv[2:], "--office" in sys.argv[2:], "--print" in sys.argv[2:], "--objects" in sys.argv[2:], "--forms" in sys.argv[2:])

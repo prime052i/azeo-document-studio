@@ -1,9 +1,10 @@
+import { PdfReviewEditor } from "./PdfReviewEditor";
 import { PdfObjectEditor } from "./PdfObjectEditor";
 import { useState } from "react";
 import { pageOrder, type PdfOperation, type Region } from "./pdfEdits";
 import type { Tab } from "./workspace";
 export type RegionTool = "crop" | "highlight" | "note";
-export type EditTool = RegionTool | "rotate" | "arrange" | "merge" | "ocr" | "objects";
+export type EditTool = RegionTool | "rotate" | "arrange" | "merge" | "ocr" | "objects" | "form" | "review";
 const languages: Record<string, string> = {eng: "English", fra: "French", deu: "German"};
 
 export function PdfEditBar({ tab, others, busy, perform, tool, setTool, region, setRegion }: {
@@ -29,10 +30,11 @@ export function PdfEditBar({ tab, others, busy, perform, tool, setTool, region, 
     <select aria-label="PDF edit tool" value={tool} onChange={e => {setError("");setTool(e.target.value as EditTool);}}>
       <option value="rotate">Rotate page</option><option value="objects">Edit text or image object</option><option value="arrange">Reorder or extract</option>
       {tab.ocr_languages.length > 0 && <option value="ocr">Recognize text</option>}
+      <option value="form">Fill or flatten form</option><option value="review">Marks and compression</option>
       <option value="merge">Append PDF</option><option value="crop">Crop page</option>
       <option value="highlight">Highlight region</option><option value="note">Add note</option>
     </select>
-    {tool === "objects" ? <PdfObjectEditor key={tab.id+":"+tab.revision+":"+tab.page} tab={tab} perform={perform}/> : tool === "rotate" ? <>
+    {tool === "form" || tool === "review" ? <PdfReviewEditor key={tool+tab.revision} tab={tab} tool={tool} perform={perform}/> : tool === "objects" ? <PdfObjectEditor key={tab.id+":"+tab.revision+":"+tab.page} tab={tab} perform={perform}/> : tool === "rotate" ? <>
       <button onClick={() => perform({action:"edit",edit:{kind:"rotate",page:tab.page,degrees:-90}})}>Rotate left</button>
       <button onClick={() => perform({action:"edit",edit:{kind:"rotate",page:tab.page,degrees:90}})}>Rotate right</button>
     </> : <>

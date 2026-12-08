@@ -67,6 +67,12 @@ def main() -> None:
             writer.append_pages_from_reader(PdfReader(BytesIO(drawing.getvalue())))
             writer.add_attachment("metadata.txt", b"reference")
             writer.write(pdf)
+        form_run = "--forms" in sys.argv[2:]
+        if form_run:
+            sys.path.insert(0,str(REPO/"tests"))
+            from form_samples import form_pages
+            pdf=work/"Form sample.pdf"
+            pdf.write_bytes(form_pages())
         object_run = "--objects" in sys.argv[2:]
         if object_run:
             sys.path.insert(0, str(REPO/"tests"))
@@ -164,6 +170,11 @@ def main() -> None:
         if capture:
             shutil.copyfile(work / "editor.png", capture)
         if benchmark:
+            return
+        if form_run:
+            copy = PdfReader(work/"Calibration-edited.pdf")
+            assert "/AcroForm" not in copy.root_object and "Pump 04" in copy.pages[0].extract_text()
+            assert pdf.read_bytes()==pdf_source
             return
         if object_run:
             copy = PdfReader(work/"Calibration-edited.pdf")

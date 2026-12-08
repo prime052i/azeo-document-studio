@@ -19,10 +19,18 @@ def encode_page(page: pdfium.PdfPage, scale: float, crop: tuple[float, ...] = (0
         return output.getvalue()
 
 
+def enable_form_appearances(doc: pdfium.PdfDocument) -> None:
+    from pypdfium2 import raw
+    if doc.get_formtype() == raw.FORMTYPE_ACRO_FORM:
+        # A null JS platform and an AcroForm-only gate keep this a display operation.
+        doc.init_forms(raw.FPDF_FORMFILLINFO(version=2))
+
+
 def render(data: bytes, index: int, scale: float = 1.5) -> bytes:
     if not 0.25 <= scale <= 2:
         raise ValueError("Scale out of range")
     with _PDFIUM_LOCK, closing(pdfium.PdfDocument(data)) as doc:
+        enable_form_appearances(doc)
         if not 0 <= index < len(doc):
             raise ValueError("Invalid page")
         with closing(doc[index]) as page:

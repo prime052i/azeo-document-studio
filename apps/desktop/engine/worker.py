@@ -13,7 +13,7 @@ from azeo_document_studio.native_pdf import MAX_BYTES, extract_document, inspect
 from azeo_document_studio.ocr_models import available_languages
 from azeo_document_studio.pdf_edit import Recognize, ReadOnlyPdf, UnsupportedCatalog, apply_edit, parse_edit
 from azeo_document_studio.pdf_objects import ObjectEditError
-from azeo_document_studio.pdf_renderer import render
+from azeo_document_studio.pdf_renderer import enable_form_appearances, render
 from azeo_document_studio.pdf_viewer import document_text, outline, page_layer, raster
 
 
@@ -65,6 +65,7 @@ def run(arguments: list[str]) -> None:
         raise ValueError("PDF exceeds 50 MiB")
     if operation == "viewer" and not options:
         with closing(pdfium.PdfDocument(data)) as doc:
+            enable_form_appearances(doc)
             serve(doc, sys.stdin.buffer, sys.stdout.buffer)
         return
     if operation == "edit" and len(options) in (2, 3):
@@ -110,6 +111,10 @@ def run(arguments: list[str]) -> None:
     elif operation in {"word-semantic", "word-fixed"}:
         from azeo_document_studio.word_export import fixed_document, semantic_document
         output = fixed_document(data) if operation == "word-fixed" else semantic_document(data)
+    elif operation == "fields":
+        from dataclasses import asdict
+        from azeo_document_studio.pdf_forms import inspect_fields
+        output = json.dumps([asdict(field) for field in inspect_fields(data)]).encode()
     elif operation == "objects":
         from dataclasses import asdict
         from azeo_document_studio.pdf_objects import page_objects

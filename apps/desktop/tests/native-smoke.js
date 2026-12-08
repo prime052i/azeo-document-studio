@@ -17,6 +17,24 @@
     const tabs = [...document.querySelectorAll("[role=tab]")];
     const pdf = tabs.find(t => t.textContent.includes("PDF"));
     const md = tabs.find(t => t.textContent.includes("MD"));
+    if (pdf?.textContent.includes("Form sample.pdf")) {
+      const button = label => [...document.querySelectorAll("button")].find(b => b.textContent === label);
+      const change = (el,v) => {
+        Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el),"value").set.call(el,v);
+        el.dispatchEvent(new Event(el.tagName==="SELECT" ? "change" : "input",{bubbles:true}));
+      };
+      button("Edit PDF").click();
+      await until(()=>$(".pdf-editor select"),"open editor"); change($(".pdf-editor select"),"form");
+      const input=()=>$(".pdf-editor input[maxlength='16']");
+      await until(()=>input()?.value==="OLD","form field list");
+      change(input(),"Pump 04"); $(".pdf-editor input[type=checkbox]").click();
+      button("Apply form changes").click();
+      await until(()=>!button("Save edited PDF as…").disabled && pdf.querySelector(".dirty"),"flattened form");
+      await invoke("smoke_select_export");button("Save edited PDF as…").click();
+      await until(()=>$("footer [role=status]").textContent==="Saved Calibration-edited.pdf","saved flattened form");
+      await until(()=>$(".pdf-editor").textContent.includes("This document has no interactive fields."),"inspect flattened revision");
+      await invoke("smoke_result",{passed:true,detail:"Changed a form value, flattened and saved copy"});return;
+    }
     if (pdf?.textContent.includes("Object sample.pdf")) {
       const button = label => [...document.querySelectorAll("button")].find(b => b.textContent === label);
       const change = (el,v) => {

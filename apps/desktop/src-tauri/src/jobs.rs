@@ -15,6 +15,7 @@ pub const CANCELLED: &str = "Document operation cancelled.";
 
 #[derive(Default)]
 struct Queue {
+    closing: bool,
     next: u32,
     waiting: VecDeque<u32>,
     active: usize,
@@ -43,6 +44,9 @@ impl Jobs {
     pub fn submit(&self, channel: Option<Channel<u32>>) -> Result<Job, String> {
         let (lock, wake) = &*self.0;
         let mut queue = lock.lock().map_err(|_| "Job queue unavailable.")?;
+        if queue.closing {
+            return Err("Workspace is closing.".into());
+        }
         if queue.waiting.len() >= WAITING {
             return Err("Document job queue is full.".into());
         }
@@ -68,6 +72,19 @@ impl Jobs {
                 .map_err(|_| "Document window disconnected.")?;
         }
         Ok(job)
+    }
+
+    pub fn shutdown(&self) {
+        let (lock, wake) = &*self.0;
+        let mut queue = lock.lock().unwrap_or_else(|err| err.into_inner());
+        queue.closing = true;
+        for flag in queue.cancellable.values() {
+            flag.store(true, Ordering::Release);
+        }
+        wake.notify_all();
+        let _drained = wake.wait_timeout_while(queue, Duration::from_secs(10), |q| {
+            q.active > 0 || !q.waiting.is_empty()
+        });
     }
 
     pub fn cancel(&self, id: u32) -> Result<bool, String> {
@@ -147,6 +164,21 @@ impl Drop for Job {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn shutdown_drains_active_work_and_refuses_new_tickets() {
+        let jobs = Jobs::default();
+        let mut job = jobs.submit(None).unwrap();
+        job.start().unwrap();
+        let pending = jobs.clone();
+        let thread = std::thread::spawn(move || pending.shutdown());
+        while job.check().is_ok() {
+            std::thread::yield_now();
+        }
+        assert!(jobs.submit(None).is_err());
+        drop(job);
+        thread.join().unwrap();
+    }
+
     #[test]
     fn bounds_cancellation_and_publication() {
         let jobs = Jobs::default();

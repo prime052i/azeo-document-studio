@@ -52,11 +52,32 @@ class Recognize:
     language: str
 
 
-Edit = Rotate | RegionEdit | Arrange | Merge | Recognize | ObjectEdit
+@dataclass(frozen=True)
+class FormEdit:
+    values: dict[str,str]
+    flatten: bool
+
+
+@dataclass(frozen=True)
+class ReviewEdit:
+    operation: str
+    text: str
+    pages: str
+
+
+Edit = FormEdit | ReviewEdit | Rotate | RegionEdit | Arrange | Merge | Recognize | ObjectEdit
 
 
 def parse_edit(spec: Mapping[str, object]) -> Edit:
     kind = spec.get("kind")
+    if kind == "form" and set(spec)=={"kind","values","flatten"}:
+        values=spec["values"]
+        if (isinstance(values,dict) and len(values)<=256 and type(spec["flatten"]) is bool
+                and all(isinstance(k,str) and isinstance(v,str) for k,v in values.items())):
+            return FormEdit(values,spec["flatten"])
+        raise ValueError("Invalid form values")
+    if kind == "review" and set(spec)=={"kind","operation","text","pages"} and all(isinstance(v,str) for v in spec.values()):
+        return ReviewEdit(spec["operation"],spec["text"],spec["pages"])
     if kind == "ocr" and set(spec) == {"kind", "language"}:
         from .ocr_models import LANGUAGES
         language = spec["language"]
@@ -231,6 +252,12 @@ def _edit_page(writer: PdfWriter, edit: Rotate | RegionEdit) -> None:
 def apply_edit(data: bytes, edit: Edit, additional: bytes | None = None) -> bytes:
     if additional is not None and not isinstance(edit, Merge):
         raise ValueError("Only merge accepts a second document")
+    if isinstance(edit,FormEdit):
+        from .pdf_forms import form_copy
+        return form_copy(data,edit.values,edit.flatten)
+    if isinstance(edit,ReviewEdit):
+        from .pdf_review import review_copy
+        return review_copy(data,edit.operation,edit.text,edit.pages)
     if isinstance(edit, Recognize):
         from .ocr_pdf import searchable_copy
         return searchable_copy(data, edit.language).pdf

@@ -42,6 +42,15 @@ pub enum Edit {
     Ocr {
         language: String,
     },
+    Form {
+        values: std::collections::BTreeMap<String, String>,
+        flatten: bool,
+    },
+    Review {
+        operation: String,
+        text: String,
+        pages: String,
+    },
     Merge,
 }
 
@@ -51,6 +60,25 @@ impl Edit {
             return Err("Select a second PDF only for merge.".into());
         }
         match self {
+            Edit::Form { values, flatten }
+                if (*flatten || !values.is_empty())
+                    && values.len() <= 256
+                    && values
+                        .iter()
+                        .all(|(k, v)| k.len() <= 1024 && v.len() <= 512) =>
+            {
+                Ok(current)
+            }
+            Edit::Review {
+                operation,
+                text,
+                pages,
+            } if matches!(operation.as_str(), "stamp" | "watermark" | "compress")
+                && text.len() <= 64
+                && pages.len() <= 400 =>
+            {
+                Ok(current)
+            }
             Edit::Ocr { language } if matches!(language.as_str(), "eng" | "fra" | "deu") => {
                 Ok(current)
             }

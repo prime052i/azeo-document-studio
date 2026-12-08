@@ -122,6 +122,29 @@ async fn render_page(
 }
 
 #[tauri::command]
+async fn form_fields(
+    sessions: State<'_, Sessions>,
+    jobs: State<'_, Jobs>,
+    id: String,
+    revision: u64,
+) -> Result<tauri::ipc::Response, String> {
+    let doc = sessions
+        .lock()
+        .map_err(|_| "Session unavailable.")?
+        .pdf(&id, revision)?;
+    let mut job = jobs.submit(None)?;
+    let bytes = tauri::async_runtime::spawn_blocking(move || {
+        job.start()?;
+        let result = doc.engine_args("fields", &["0".into()], 2 * 1024 * 1024, &job)?;
+        job.publish()?;
+        Ok::<_, String>(result)
+    })
+    .await
+    .map_err(|_| "Form inspection interrupted.")??;
+    Ok(tauri::ipc::Response::new(bytes))
+}
+
+#[tauri::command]
 async fn editable_objects(
     sessions: State<'_, Sessions>,
     jobs: State<'_, Jobs>,
@@ -433,6 +456,7 @@ fn main() {
             printing::print_document,
             viewer_query,
             editable_objects,
+            form_fields,
             pdf_commands::edit_pdf,
             pdf_commands::pdf_history,
             pdf_commands::save_pdf_copy,
@@ -479,6 +503,7 @@ fn main() {
                 let _ = app.emit_to("main", "pending-documents", ());
             }
             tauri::RunEvent::Exit => {
+                app.state::<Jobs>().shutdown();
                 if let Ok(mut docs) = app.state::<Sessions>().lock() {
                     *docs = Documents::default();
                 }

@@ -30,6 +30,10 @@ export const desktop = {
   enable: (enabled: ActionId[]) => invoke<void>("enable_actions", { enabled }),
   open: (notice: JobNotice) => documentJob<Opened | null>("open_document", {}, notice),
   pending: (notice: JobNotice) => documentJob<Opened | null>("open_pending", {}, notice),
+  fields: async (id:string, revision:number): Promise<{name:string;value:string;page:number;max_length:number;required:boolean}[]> => {
+    const data=await invoke<ArrayBuffer>("form_fields",{id,revision});
+    return JSON.parse(new TextDecoder().decode(data));
+  },
   objects: async (id: string, revision: number, index: number): Promise<EditableObject[]> => {
     const bytes = await invoke<ArrayBuffer>("editable_objects", {id,revision,index});
     return JSON.parse(new TextDecoder().decode(bytes));

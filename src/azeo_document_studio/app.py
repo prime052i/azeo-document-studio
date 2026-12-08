@@ -89,6 +89,35 @@ def edited_copy(id: str, request: PdfEditRequest) -> Response:
                     headers={'Content-Disposition': 'attachment; filename="edited-copy.pdf"'})
 
 
+class FormChanges(BaseModel):
+    values: dict[str, str]
+    flatten: bool = False
+
+
+@app.get("/api/documents/{id}/fields", dependencies=[Depends(auth)])
+def form_fields(id: str):
+    from .pdf_forms import inspect_fields
+    return inspect_fields(data(id))
+
+
+@app.post("/api/documents/{id}/form-copy", dependencies=[Depends(auth)])
+def filled_form(id: str, body: FormChanges) -> Response:
+    from .pdf_forms import form_copy
+    return Response(form_copy(data(id),body.values,body.flatten),media_type="application/pdf")
+
+
+class ReviewRequest(BaseModel):
+    operation: str
+    text: str = ""
+    pages: str = ""
+
+
+@app.post("/api/documents/{id}/review-copy", dependencies=[Depends(auth)])
+def review_pdf(id: str, body: ReviewRequest) -> Response:
+    from .pdf_review import review_copy
+    return Response(review_copy(data(id),body.operation,body.text,body.pages),media_type="application/pdf")
+
+
 class PrintRequest(BaseModel):
     paper: str = "letter"
     layout: str = "single"
