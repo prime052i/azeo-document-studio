@@ -420,7 +420,10 @@ impl Document {
             .map_err(|_| "Cannot allocate a local output.")?;
         let mut grants = Grants::read(source);
         grants.output = Some(output.path());
-        if matches!(operation, "edit" | "sign-copy" | "verify-signatures") {
+        if matches!(
+            operation,
+            "edit" | "sign-copy" | "verify-signatures" | "compare"
+        ) {
             grants.request = args.first().filter(|arg| *arg != "-").map(Path::new);
             grants.other = args.get(1).filter(|arg| *arg != "-").map(Path::new);
         }
@@ -548,6 +551,14 @@ impl Document {
             viewer: Arc::default(),
             ..self.clone()
         })
+    }
+    pub fn compare(&self, revised: &Document, job: &Job) -> Result<Vec<u8>, String> {
+        self.engine_args(
+            "compare",
+            &[revised.source().into_os_string()],
+            128 * 1024,
+            job,
+        )
     }
     pub fn objects(&self, index: usize, job: &Job) -> Result<Vec<u8>, String> {
         if index >= self.pages {

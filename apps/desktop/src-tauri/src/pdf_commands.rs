@@ -239,3 +239,34 @@ pub async fn privacy_copy(
     .map_err(|_| "Privacy export interrupted.")??;
     Ok(Some(saved))
 }
+
+#[tauri::command]
+pub async fn compare_pdf(
+    window: WebviewWindow,
+    sessions: State<'_, Sessions>,
+    id: String,
+    revision: u64,
+    other: String,
+    other_revision: u64,
+    on_job: Option<tauri::ipc::JavaScriptChannelId>,
+) -> Result<tauri::ipc::Response, String> {
+    if id == other {
+        return Err("Choose a different open PDF.".into());
+    }
+    let (before, after) = {
+        let store = sessions.lock().map_err(|_| "Session unavailable.")?;
+        (
+            store.pdf(&id, revision)?,
+            store.pdf(&other, other_revision)?,
+        )
+    };
+    let mut job = window.state::<Jobs>().submit_window(&window, on_job)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        job.start()?;
+        let bytes = before.compare(&after, &job)?;
+        job.publish()?;
+        Ok(tauri::ipc::Response::new(bytes))
+    })
+    .await
+    .map_err(|_| "Comparison interrupted.")?
+}

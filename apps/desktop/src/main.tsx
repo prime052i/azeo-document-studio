@@ -6,6 +6,7 @@ import type { PdfOperation } from "./pdfEdits";
 import { MarkdownHistory } from "./markdownModel";
 import { MarkdownEditor } from "./MarkdownEditor";
 import { ViewerData } from "./viewerData";
+import { ComparePanel } from "./ComparePanel";
 import { CertificatePanel } from "./CertificatePanel";
 import { PrivacyPanel, type PrivacyAction } from "./PrivacyPanel";
 import { PrintPanel, type PrintSettings, type PrintDestination } from "./PrintPanel";
@@ -15,6 +16,7 @@ import "./style.css";
 function Workspace() {
   const [tabs, setTabs] = useState<Tab[]>([]);
   const [activeId, activate] = useState("");
+  const [compareOpen, setCompareOpen] = useState(false);
   const [certificatesOpen, setCertificatesOpen] = useState(false);
   const [privacyOpen,setPrivacyOpen]=useState(false);
   const [printOpen, setPrintOpen] = useState(false);
@@ -190,6 +192,8 @@ function Workspace() {
     <header>
       <div className="brand"><span className="brand-mark" aria-hidden="true">A</span><span>Azeo <strong>Document Studio</strong></span></div>
       {active && <div className="tools">{openButton}
+        {active.kind === "pdf" && <button disabled={busy || !tabs.some(t=>t.kind==="pdf" && t.id!==active.id)}
+          title="Compare with another open PDF" onClick={()=>setCompareOpen(true)}>Compare PDF…</button>}
         {active.kind === "pdf" && active.signing && <button disabled={busy} onClick={() => setCertificatesOpen(true)}>Certificates…</button>}
         {active.kind==="pdf" && <button disabled={busy} onClick={()=>setPrivacyOpen(true)}>PDF privacy…</button>}
         <button disabled={busy} onClick={() => setPrintOpen(true)}>Print setup…</button>
@@ -244,6 +248,12 @@ function Workspace() {
       <h1>Open a document</h1><p>Choose a local PDF, Markdown, Word, Excel or PowerPoint file.</p>{openButton}
     </section>}
     {error && <div className="error" role="alert">{error}</div>}
+    {compareOpen && active && <ComparePanel before={active} revisions={tabs.filter(t=>t.kind==="pdf" && t.id!==active.id)}
+      busy={busy} close={()=>setCompareOpen(false)} compare={async other=>{
+        if (locked.current) throw Error("Another operation is running.");
+        locked.current=true; setBusy(true);
+        try { return await desktop.compare(active, other, setJobId); } finally { unlock(); }
+      }}/>}
     {certificatesOpen && active && <CertificatePanel busy={busy} close={() => setCertificatesOpen(false)}
       sign={passphrase => savePrivacy({kind:"sign", passphrase})} verify={async (root, crl) => {
         if (locked.current) return null;

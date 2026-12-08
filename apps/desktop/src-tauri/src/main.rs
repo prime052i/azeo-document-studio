@@ -460,6 +460,7 @@ fn main() {
             form_fields,
             pdf_commands::edit_pdf,
             pdf_commands::privacy_copy,
+            pdf_commands::compare_pdf,
             certificates::verify_signatures,
             pdf_commands::pdf_history,
             pdf_commands::save_pdf_copy,

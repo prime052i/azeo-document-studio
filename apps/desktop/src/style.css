@@ -105,3 +105,5 @@ dialog:has(#privacy-heading) form { display: grid; gap: .6rem; margin: .8rem 0; 
 dialog:has(#certificate-heading) { max-width: min(40rem, 90vw); max-height: 90vh; overflow: auto; }
 #certificate-heading + fieldset, #certificate-heading + fieldset form { display: grid; gap: .65rem; }
 dialog:has(#certificate-heading) dd { margin-left: 1rem; overflow-wrap: anywhere; }
+dialog:has(#compare-heading) { max-height: 88vh; overflow: auto; }
+dialog:has(#compare-heading) td, dialog:has(#compare-heading) th { text-align: left; padding: .3rem .5rem; }

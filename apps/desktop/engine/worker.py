@@ -85,6 +85,13 @@ def run(arguments: list[str]) -> None:
             raise NoNewText("OCR found no additional text")
         Path(destination).write_bytes(result)
         return
+    if operation == "compare":
+        from azeo_document_studio.pdf_compare import compare
+        destination, revised = options
+        with Path(revised).open("rb") as stream:
+            rows = compare(data, stream.read(MAX_BYTES + 1))
+        Path(destination).write_text(json.dumps([asdict(row) for row in rows]), encoding="utf-8")
+        return
     if operation in {"sign-copy", "verify-signatures"}:
         from azeo_document_studio.pdf_signatures import MAX_CREDENTIAL, sign_copy, verify
 

@@ -14,6 +14,10 @@ export type ExportProfile = "markdown" | "word-fixed" | "word-semantic" | "excel
 export type Opened = { id: string; name: string; kind: "pdf" | "markdown"; pages: number; layout: boolean; signing: boolean; ocr_languages: string[]; export_profiles: ExportProfile[]; text: string | null };
 export type Tab = Opened & PdfState & { editTool: EditTool; editingPdf:boolean; draft: string; page: number; zoom: string; editorMode: "source" | "split" | "visual"; history: MarkdownHistory; assetRevision: number };
 
+export type PageChange = {
+  before: number | null; after: number | null; status: string;
+  text_changed: boolean | null; visual_changed: boolean | null; size_changed: boolean | null;
+};
 export type JobNotice = (id: number | null) => void;
 
 async function documentJob<T>(command: string, args: Record<string, unknown>, notice: JobNotice): Promise<T> {
@@ -48,6 +52,12 @@ export const desktop = {
   save: (id: string, text: string | null, notice: JobNotice, layout = false, profile: ExportProfile = "markdown") => documentJob<string | null>("save_document", { id, text, layout, profile }, notice),
   verify: (tab: Tab, root: boolean, crl: boolean, notice: JobNotice) =>
     documentJob<SignatureReport[] | null>("verify_signatures", {id: tab.id, revision: tab.revision, root, crl}, notice),
+  compare: async (tab: Tab, other: Tab, notice: JobNotice): Promise<PageChange[]> => {
+    const data = await documentJob<ArrayBuffer>("compare_pdf", {
+      id:tab.id, revision:tab.revision, other:other.id, otherRevision:other.revision,
+    }, notice);
+    return JSON.parse(new TextDecoder().decode(data));
+  },
   privacy: (tab:Tab, action:PrivacyAction, notice: JobNotice) => documentJob<string|null>("privacy_copy",{id:tab.id,revision:tab.revision,action},notice),
   print: (tab: Tab, settings: PrintSettings, destination: PrintDestination, notice: JobNotice) =>
     documentJob<string | null>("print_document", {id: tab.id, request: {settings, destination, revision: tab.revision,

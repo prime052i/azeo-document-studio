@@ -46,3 +46,19 @@ python -m pytest -q
 ```
 
 Read [master design](docs/MASTER_DESIGN.md), [feature matrix](docs/FEATURE_MATRIX.md), [architecture](docs/ARCHITECTURE.md), [UI/UX](docs/UI_UX.md), [conversion algorithms](docs/CONVERSION.md), [roadmap](docs/ROADMAP.md), [verification](docs/QUALITY_SECURITY.md), [repository maintenance](docs/REPOSITORY_MAINTENANCE.md), and [Codex handoff](docs/CODEX_HANDOFF.md). Start Codex in the repo root; instructions and skills are in `AGENTS.md` and `.agents/skills/`.
+
+### Compare revisions and search a local library
+
+In the browser, open the original PDF, choose **Compare PDF…**, then select the revised PDF. In the native shell, open both PDFs, select the original tab and choose **Compare PDF…**. The report distinguishes page additions and removals, native text changes, page dimensions and changes visible in a 384-pixel preview. Ambiguous page matches require manual review.
+
+The optional command-line library stores searchable PDF text, filenames, hashes and page numbers in a directory you select. The index is plaintext. Opening a document in the studio does not index it. After installing the project, use these commands.
+
+```sh
+azeo-library ./review-index init
+azeo-library ./review-index add draft.pdf revision.pdf
+azeo-library ./review-index search "calibration results"
+azeo-library ./review-index list
+azeo-library ./review-index forget DOCUMENT_ID
+```
+
+Each successful file is committed separately. Rerunning an interrupted batch skips previously indexed content. A revised file receives a new document ID. Forgetting a document removes its search entries and preserves the source PDF. SQLite with FTS5 is required. [Comparison and library evidence](docs/evidence/milestone-0.22.md)

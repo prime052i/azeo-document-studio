@@ -237,6 +237,12 @@ def preview(body:MarkdownInput):
 @app.post('/api/markdown/pdf',dependencies=[Depends(auth)])
 def md_pdf(body:MarkdownInput):return Response(core.markdown_pdf(body.text),media_type='application/pdf')
 
+@app.post("/api/documents/{id}/compare", dependencies=[Depends(auth)])
+def compare_pdf(id: str, file: UploadFile = File(...)):
+    from .pdf_compare import compare
+    return compare(data(id), file.file.read(core.MAX_BYTES + 1))
+
+
 def main():
     import uvicorn, webbrowser
     logging.basicConfig(level=logging.INFO)

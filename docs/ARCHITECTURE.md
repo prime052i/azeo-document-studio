@@ -57,3 +57,7 @@ Current API documented in `app.py`; development routes upload/delete/render/extr
 ## Platform integration
 
 Windows: MSIX/MSI/installer evaluation, Authenticode, native print spooler, UI Automation, file associations, ARM64 qualification. macOS: signed/notarized universal or architecture-specific DMG, hardened runtime, sandbox entitlements, VoiceOver, native menus, print dialogs, security-scoped bookmarks if sandboxed. No elevated privileges for document operations. Separate driver/service for virtual printer, uninstall and rollback, platform signing review. Updates signed manifest, hash validation, staged rollout, rollback, offline packages.
+
+### Local text library schema 1
+
+The standalone library uses SQLite WAL and FTS5. Its application ID is `0x415A4C42` and its schema version is 1. Every content hash identifies an immutable revision. One transaction inserts its basename, page count and extracted page text. A unique hash under an immediate write transaction makes batch retries and concurrent duplicate imports idempotent. A search yields document IDs and one-based page numbers. Unknown schemas are refused. The opt-in directory holds plaintext. Source PDFs remain outside it and can rebuild the index. No migration of existing Studio documents is required.

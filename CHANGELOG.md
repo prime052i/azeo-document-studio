@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added revision comparison and a local SQLite text library with page-level search and retryable batch indexing. [Comparison and search evidence](docs/evidence/milestone-0.22.md)
+
 - Added optional local PKCS#12 approval signatures and offline PDF signature reports. OpenSSL independently verified the detached CMS signature and signed bytes. [Certificate evidence](docs/evidence/milestone-0.21.md)
 
 - Added image-only redacted copies and AES-256 protected exports in both shells. PDFium independently checked password handling, reader permissions and absence of a text layer on the redacted fixture. [Privacy evidence](docs/evidence/milestone-0.20.md)

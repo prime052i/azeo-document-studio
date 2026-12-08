@@ -26,7 +26,7 @@ Status: B = baseline implemented, partial or limited as described; P = planned; 
 | PDF-20 | Digital signature/certification/validation | B | Optional incremental approval signatures and offline verification with an explicit trust root and CRL. Certification, timestamps and long-term validation remain open. [Evidence](evidence/milestone-0.21.md) |
 | PDF-21 | Accessibility tags/reading order | P | PDF/UA evaluation, screen reader |
 | PDF-22 | PDF/A, PDF/X, preflight/color | R | external validator, ICC/profile handling |
-| PDF-23 | Compare text and visual differences | P | alignment across changed page counts |
+| PDF-23 | Compare text and visual differences | B | Page alignment, separate native-text and sampled appearance changes, ambiguous matches identified. Chrome and packaged macOS worker exercised. Native UI smoke pending. [Evidence](evidence/milestone-0.22.md) |
 | PDF-24 | Scan/import camera and scanner | R | native scanner APIs or imported images |
 | MD-01 | Markdown source open/edit/save | B | browser and native source editor, native per-tab undo/redo and Save As |
 | MD-02 | Preview headings/tables/code | B | Native safe AST preview with tables, equations and bounded local PNGs. Links stay inert. Browser has basic preview. |
@@ -53,7 +53,7 @@ Status: B = baseline implemented, partial or limited as described; P = planned; 
 | PR-05 | System virtual PDF printer | R | separate signed OS integration |
 | APP-01 | Local UI | B | browser shell and local macOS ARM64 development bundle |
 | APP-02 | Native desktop UI/tabs/docks/themes | B | Tauri/React tabs, menus, dialogs, light theme and responsive PDF page dock on macOS ARM64. Windows, dark theme and assistive-technology qualification pending. [Evidence](evidence/milestone-0.3.md) |
-| APP-03 | Offline library/search/AI-ready package | P | local storage, clear history, policy |
+| APP-03 | Offline library/search/AI-ready package | B | Explicit CLI indexing, page-level FTS search and removal in a local plaintext library. Native library UI, encrypted storage and enterprise policy remain open. [Evidence](evidence/milestone-0.22.md) |
 | APP-04 | AI/MCP/REST/plugins | P | optional, consent and scoped capabilities |
 | APP-05 | Collaboration/review/shared comments | R | offline first, explicit sync, conflict resolution |
 | APP-06 | Signed installs/updates/enterprise deployment | P | platform build/sign/notarization |

@@ -8,7 +8,7 @@
   async function until(check, message) {
     const deadline = Date.now() + 30000;
     do { if (await check()) return; await delay(50); } while (Date.now() < deadline);
-    throw Error(message + " (" + ([$("[role=status]")?.textContent, $("[role=alert]")?.textContent].filter(Boolean).join(", ") || "startup") + ")");
+    throw Error(message + " (" + ([...Array.from(document.querySelectorAll("[role=tab], [role=status], [role=alert]"), el=>el.textContent)].filter(Boolean).join(", ") || "startup") + ")");
   }
   function key(el, value) { el.focus(); el.dispatchEvent(new KeyboardEvent("keydown", { key: value, bubbles: true })); }
   function expect(condition, reason) { if (!condition) throw Error(reason); }
@@ -17,6 +17,19 @@
     const tabs = [...document.querySelectorAll("[role=tab]")];
     const pdf = tabs.find(t => t.textContent.includes("PDF"));
     const md = tabs.find(t => t.textContent.includes("MD"));
+    const original = tabs.find(t => t.textContent.includes("Compare original.pdf"));
+    if (original) {
+      original.click();
+      const button = label => [...document.querySelectorAll("button")].find(b => b.textContent === label);
+      await until(() => button("Compare PDF…") && !button("Compare PDF…").disabled, "enable comparison");
+      button("Compare PDF…").click();
+      await until(() => button("Compare pages"), "open comparison");
+      button("Compare pages").click();
+      await until(() => $("dialog tbody")?.textContent.includes("Appearance"), "display comparison");
+      const rows = [...document.querySelectorAll("dialog tbody tr")].map(tr=>[...tr.children].map(td=>td.textContent).join("|"));
+      expect(rows.join(";") === "—|1|added|—;1|2|unchanged|—;2|3|changed|Appearance","aligned page transitions");
+      await invoke("smoke_result", {passed:true, detail:"Two native PDF tabs compared across an insertion"}); return;
+    }
     if (pdf?.textContent.match(/(Sign|Verify) sample\.pdf/)) {
       const button = label => [...document.querySelectorAll("button")].find(b => b.textContent === label);
       button("Certificates…").click();

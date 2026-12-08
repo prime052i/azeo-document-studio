@@ -149,6 +149,15 @@ def main() -> None:
             canvas.save()
         edit_run = "--pdf-edits" in sys.argv[2:]
         first = notes
+        comparison = "--compare" in sys.argv[2:]
+        if comparison:
+            sys.path.insert(0, str(REPO / "tests"))
+            from compare_samples import pages
+            pdf = work / "Compare original.pdf"
+            first = work / "Compare revision.pdf"
+            pdf.write_bytes(pages(("First", False), ("Last", False)))
+            first.write_bytes(pages(("Added", False), ("First", False), ("Last", True)))
+            revised_bytes = first.read_bytes()
         office_run = "--office" in sys.argv[2:]
         if office_run:
             sys.path.insert(0, str(REPO/"tests"))
@@ -189,6 +198,9 @@ def main() -> None:
         assert not leftovers, f"Native shutdown left {len(leftovers)} document or worker directories"
         if capture:
             shutil.copyfile(work / "editor.png", capture)
+        if comparison:
+            assert pdf.read_bytes() == pdf_source and first.read_bytes() == revised_bytes
+            return
         if sign_run or verify_run:
             assert pdf.read_bytes() == pdf_source
             if sign_run:
