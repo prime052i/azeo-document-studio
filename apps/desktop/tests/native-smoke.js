@@ -17,6 +17,19 @@
     const tabs = [...document.querySelectorAll("[role=tab]")];
     const pdf = tabs.find(t => t.textContent.includes("PDF"));
     const md = tabs.find(t => t.textContent.includes("MD"));
+    if (pdf?.textContent.includes("Print sample.pdf")) {
+      const button = label => [...document.querySelectorAll("button")].find(b => b.textContent === label);
+      button("Print setup…").click();
+      await until(() => $("dialog[open]"),"native print setup");
+      const layout = $("dialog label:nth-of-type(2) select");
+      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,"value").set.call(layout,"booklet");
+      layout.dispatchEvent(new Event("change",{bubbles:true}));
+      await until(() => $("dialog p")?.textContent.includes("short edge"),"booklet duplex instructions");
+      await invoke("smoke_select_export"); button("Save print PDF…").click();
+      await until(() => $("footer [role=status]").textContent === "Saved Review-print.pdf","saved print copy");
+      await invoke("smoke_result",{passed:true,detail:"Native booklet print setup, Save As and original retention"});
+      return;
+    }
     if (md?.textContent.includes("Source report.docx")) {
       md.click();
       await until(() => $("#source")?.value.includes("Calibration review"), "imported Markdown");

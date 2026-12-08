@@ -1,4 +1,13 @@
 fn main() {
+    if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("macos") {
+        println!("cargo:rerun-if-changed=src/print_macos.m");
+        cc::Build::new()
+            .file("src/print_macos.m")
+            .flag("-fobjc-arc")
+            .compile("azeo_print");
+        println!("cargo:rustc-link-lib=framework=PDFKit");
+        println!("cargo:rustc-link-lib=framework=AppKit");
+    }
     // Match the workspace capability explicitly on volumes with AppleDouble sidecars.
     let attributes =
         tauri_build::Attributes::new().capabilities_path_pattern("capabilities/main.json");

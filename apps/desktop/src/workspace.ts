@@ -1,5 +1,6 @@
 import { Channel, invoke } from "@tauri-apps/api/core";
 
+import type { PrintSettings, PrintDestination } from "./PrintPanel";
 import type { PdfEdit, PdfState } from "./pdfEdits";
 import type { MarkdownHistory } from "./markdownModel";
 
@@ -33,6 +34,9 @@ export const desktop = {
   savePdfCopy: (id:string, revision:number) => invoke<{name:string;state:PdfState} | null>("save_pdf_copy",{id,revision}),
   image: (id: string, relative: string) => invoke<ArrayBuffer>("markdown_image", { id, relative }),
   save: (id: string, text: string | null, notice: JobNotice, layout = false, profile: ExportProfile = "markdown") => documentJob<string | null>("save_document", { id, text, layout, profile }, notice),
+  print: (tab: Tab, settings: PrintSettings, destination: PrintDestination, notice: JobNotice) =>
+    documentJob<string | null>("print_document", {id: tab.id, request: {settings, destination, revision: tab.revision,
+      draft: tab.kind === "markdown" ? tab.draft : null}}, notice),
   cancel: (id: number) => invoke<boolean>("cancel_job", { id }),
   close: (id: string) => invoke<void>("close_document", { id }),
   discard: () => invoke<boolean>("confirm_discard"),

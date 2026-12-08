@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added Letter/A4 print sheets, page ranges, two-up and booklet layouts, Markdown report typesetting, and the macOS system print panel. Six system-printed PDF sides matched the reference pixels over the compared areas. [Print evidence](docs/evidence/milestone-0.17.md)
+
 - Added local DOCX, XLSX and PPTX text import to the Markdown editors. HTML and EPUB export the current draft, including unsaved edits. Three independently resaved Office documents produced EPUBs passing EPUBCheck. [Interchange evidence](docs/evidence/milestone-0.16.md)
 
 - Added editable PowerPoint text, rectangles and straight connectors for supported PDF pages. Each slide records its PDF source and preserves reference pixels. [PowerPoint evidence](docs/evidence/milestone-0.15.md)

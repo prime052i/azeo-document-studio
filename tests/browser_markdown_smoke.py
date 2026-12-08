@@ -8,7 +8,7 @@ from zipfile import ZipFile
 from playwright.sync_api import expect, sync_playwright
 
 
-def check_export(port: int = 8765, layout: bool = False, ocr: bool = False, tables: bool = False, equations: bool = False, word: bool = False, excel: bool = False, slides: bool = False, office: bool = False) -> None:
+def check_export(port: int = 8765, layout: bool = False, ocr: bool = False, tables: bool = False, equations: bool = False, word: bool = False, excel: bool = False, slides: bool = False, office: bool = False, printing: bool = False) -> None:
     url = f"http://127.0.0.1:{port}"
     with ZipFile(Path(__file__).parent / "fixtures" / "native-map-0.1.zip") as old:
         pdf = old.read("source.pdf")
@@ -44,6 +44,33 @@ def check_export(port: int = 8765, layout: bool = False, ocr: bool = False, tabl
         page.get_by_role("button", name="Close PDF").click()
         expect(page.locator("#status")).to_have_text("PDF closed")
         print("Chrome", browser.version, "PASS open, render, extract, preview table, download ZIP, verify map and close")
+        if printing:
+            from pypdf import PdfReader
+            from print_samples import print_pages
+            page.locator("#file").set_input_files({"name":"print.pdf","mimeType":"application/pdf","buffer":print_pages()})
+            expect(page.locator("#status")).to_have_text("PDF opened")
+            page.get_by_role("button",name="Print setup…").click()
+            page.locator("#imposition").select_option("booklet")
+            page.locator("#printrange").fill("1-4")
+            page.get_by_role("button",name="Prepare preview").click()
+            expect(page.locator("#printstatus")).to_have_text("Print PDF ready")
+            with page.expect_popup() as popup:
+                page.locator("#openprint").click()
+            popup.value.wait_for_load_state()
+            assert popup.value.url.startswith("blob:")
+            popup.value.close()
+            with page.expect_download() as event:
+                page.locator("#saveprint").click()
+            target = Path(tmp)/"print-sheets.pdf"
+            event.value.save_as(target)
+            pages = PdfReader(target).pages
+            assert len(pages)==2 and tuple(pages[0].mediabox[2:])==(792,612)
+            page.locator("#printrange").fill("7")
+            expect(page.locator("#printlinks")).to_be_hidden()
+            page.get_by_role("button",name="Prepare preview").click()
+            expect(page.locator("#printstatus")).to_contain_text("outside")
+            page.locator("#doneprint").click()
+            print("Chrome opened a booklet PDF preview, saved its sheets and rejected an invalid page range")
         if office:
             from interchange_samples import office_fixture
             page.on("dialog", lambda dialog: dialog.accept())
@@ -150,4 +177,4 @@ def check_export(port: int = 8765, layout: bool = False, ocr: bool = False, tabl
 
 
 if __name__ == "__main__":
-    check_export(int(sys.argv[1]) if len(sys.argv) > 1 else 8765, "--layout" in sys.argv[2:], "--ocr" in sys.argv[2:], "--tables" in sys.argv[2:], "--equations" in sys.argv[2:], "--word" in sys.argv[2:], "--excel" in sys.argv[2:], "--slides" in sys.argv[2:], "--office" in sys.argv[2:])
+    check_export(int(sys.argv[1]) if len(sys.argv) > 1 else 8765, "--layout" in sys.argv[2:], "--ocr" in sys.argv[2:], "--tables" in sys.argv[2:], "--equations" in sys.argv[2:], "--word" in sys.argv[2:], "--excel" in sys.argv[2:], "--slides" in sys.argv[2:], "--office" in sys.argv[2:], "--print" in sys.argv[2:])

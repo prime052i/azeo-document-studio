@@ -83,6 +83,33 @@ def edited_copy(id: str, request: PdfEditRequest) -> Response:
                     headers={'Content-Disposition': 'attachment; filename="edited-copy.pdf"'})
 
 
+class PrintRequest(BaseModel):
+    paper: str = "letter"
+    layout: str = "single"
+    pages: str = ""
+
+
+class DraftPrintRequest(PrintRequest):
+    text: str
+
+
+def print_response(raw: bytes, request: PrintRequest, *, draft: bool = False) -> Response:
+    from .print_layout import PrintSettings, print_sheets
+    settings = PrintSettings(request.paper, request.layout, request.pages)
+    return Response(print_sheets(raw, settings, typeset=draft), media_type="application/pdf",
+                    headers={"Content-Disposition": 'inline; filename="print-sheets.pdf"'})
+
+
+@app.post("/api/documents/{id}/print", dependencies=[Depends(auth)])
+def print_document(id: str, body: PrintRequest) -> Response:
+    return print_response(data(id), body)
+
+
+@app.post("/api/markdown/print", dependencies=[Depends(auth)])
+def print_draft(body: DraftPrintRequest) -> Response:
+    return print_response(body.text.encode("utf-8"), body, draft=True)
+
+
 class MarkdownInput(BaseModel):
     text:str
 

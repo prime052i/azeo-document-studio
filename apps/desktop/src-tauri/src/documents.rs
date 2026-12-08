@@ -343,7 +343,7 @@ impl Document {
         self.engine_args(operation, &[OsString::from(index.to_string())], limit, job)
     }
 
-    fn engine_args(
+    pub(crate) fn engine_args(
         &self,
         operation: &str,
         args: &[OsString],
@@ -356,7 +356,7 @@ impl Document {
         self.process_source(&self.source(), operation, args, limit, job)
     }
 
-    fn process_source(
+    pub(crate) fn process_source(
         &self,
         source: &Path,
         operation: &str,
@@ -389,6 +389,7 @@ impl Document {
                 Some(4) => "Forms and signed PDFs are read-only in the page editor.",
                 Some(6) => "OCR found no additional text.",
                 Some(5) => "This edit cannot preserve all catalog or navigation features.",
+                _ if operation.starts_with("print-") => "Print preparation failed. Check page ranges, supported fonts, interactive forms and document limits.",
                 _ if operation.starts_with("import-") => {
                     "Office import failed. Check the file format, active content and size limits."
                 }

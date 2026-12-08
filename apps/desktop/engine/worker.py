@@ -83,7 +83,13 @@ def run(arguments: list[str]) -> None:
         Path(destination).write_bytes(result)
         return
     destination, page_number = options
-    if operation in {"import-docx", "import-xlsx", "import-pptx"}:
+    if operation in {"print-pdf", "print-markdown"}:
+        from azeo_document_studio.print_layout import PrintSettings, print_sheets
+        if len(page_number) > 1024:
+            raise ValueError("Print request exceeds its limit")
+        spec = json.loads(page_number)
+        output = print_sheets(data, PrintSettings(**spec), typeset=operation == "print-markdown")
+    elif operation in {"import-docx", "import-xlsx", "import-pptx"}:
         from azeo_document_studio.office_import import import_office
         output = import_office(data, operation.removeprefix("import-")).text.encode("utf-8")
     elif operation in {"publish-html", "publish-epub"}:

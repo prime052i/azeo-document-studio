@@ -92,3 +92,6 @@ footer{display:flex;justify-content:space-between;align-items:center;gap:10px;mi
 .pdf-editor input{font:inherit;min-height:32px;max-width:14em;border:1px solid #a9b9c8;border-radius:4px;padding:2px 6px}
 .region-values input{width:5em}.region-selector{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair;touch-action:none}
 .region-selector rect{fill:#4c92d63a;stroke:var(--accent);stroke-width:2}
+
+.print-settings { display: grid; gap: .8rem; border: 0; padding: 0; }
+.print-settings label { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }

@@ -5,6 +5,7 @@ mod markdown_assets;
 mod menus;
 mod pdf_commands;
 mod pdf_history;
+mod printing;
 #[cfg(feature = "native-smoke")]
 mod smoke;
 mod viewer;
@@ -405,6 +406,7 @@ fn main() {
             open_document,
             open_pending,
             render_page,
+            printing::print_document,
             viewer_query,
             pdf_commands::edit_pdf,
             pdf_commands::pdf_history,

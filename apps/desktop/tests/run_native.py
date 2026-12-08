@@ -67,6 +67,12 @@ def main() -> None:
             writer.append_pages_from_reader(PdfReader(BytesIO(drawing.getvalue())))
             writer.add_attachment("metadata.txt", b"reference")
             writer.write(pdf)
+        print_run = "--print" in sys.argv[2:]
+        if print_run:
+            sys.path.insert(0,str(REPO/"tests"))
+            from print_samples import print_pages
+            pdf = work/"Print sample.pdf"
+            pdf.write_bytes(print_pages())
         slide_run = "--slides" in sys.argv[2:]
         if slide_run:
             sys.path.insert(0,str(REPO/"tests"))
@@ -152,6 +158,11 @@ def main() -> None:
         if capture:
             shutil.copyfile(work / "editor.png", capture)
         if benchmark:
+            return
+        if print_run:
+            copy = PdfReader(work/"Review-print.pdf")
+            assert len(copy.pages)==4 and tuple(copy.pages[0].mediabox[2:]) == (792,612)
+            assert pdf.read_bytes()==pdf_source
             return
         if office_run:
             assert first.read_bytes() == office_source

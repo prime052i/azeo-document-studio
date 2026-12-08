@@ -46,10 +46,10 @@ Status: B = baseline implemented, partial or limited as described; P = planned; 
 | CV-10 | Extract original images/vector figures | B | Visible raster and caption-associated vector groups, safe PNG crops and eligible original JPEGs in the Markdown package. Complex segmentation and broader corpus qualification remain open. [Evidence](evidence/milestone-0.9.md) |
 | CV-11 | Advanced tables/equations/reading order | B | Optional native single/two-column projection tested against Word and OpenOffice source order. Native ruled cell spans and conservative adjacent-page continuation are available. Native equality, script and simple fraction candidates export to LaTeX and OMML with source crops. Broader mathematical notation and borderless tables remain open. [Formula evidence](evidence/milestone-0.12.md) [Evidence](evidence/milestone-0.8.md) |
 | CV-12 | Batch/multi-engine routing/quality report | P | partial/cancel/retry and reproducible manifest |
-| PR-01 | Markdown browser print | B | browser dialog only; no platform verification |
-| PR-02 | Native PDF print/page setup | P | accurate preview and printer capabilities |
-| PR-03 | N-up/booklet/poster/duplex/trays | P | correct imposition and spooler tests |
-| PR-04 | Report templates/PDF publishing | P | fonts, pagination, TOC/captions |
+| PR-01 | Markdown browser print | B | Browser Markdown print plus a paginated PDF preview for the selected paper and layout. |
+| PR-02 | Native PDF print/page setup | B | Apple Silicon system print panel and file-only print operation exercised with Letter and A4. Real printers and Windows remain pending. [Evidence](evidence/milestone-0.17.md) |
+| PR-03 | N-up/booklet/poster/duplex/trays | B | Single, two-up and padded saddle-stitch booklet ordering. Hardware duplex, trays, poster layouts and spooler recovery remain open. |
+| PR-04 | Report templates/PDF publishing | B | Typeset Markdown report with embedded Vera fonts, headings, lists, paginated tables and literal image references. Additional templates and automated numbering remain open. |
 | PR-05 | System virtual PDF printer | R | separate signed OS integration |
 | APP-01 | Local UI | B | browser shell and local macOS ARM64 development bundle |
 | APP-02 | Native desktop UI/tabs/docks/themes | B | Tauri/React tabs, menus, dialogs, light theme and responsive PDF page dock on macOS ARM64. Windows, dark theme and assistive-technology qualification pending. [Evidence](evidence/milestone-0.3.md) |

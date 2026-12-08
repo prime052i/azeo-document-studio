@@ -47,6 +47,9 @@ def main() -> None:
             sys.executable, "-m", "PyInstaller", "--noconfirm", "--onefile", "--name", "azeo-engine",
             "--specpath", tmp, "--distpath", tmp, "--workpath", str(Path(tmp) / "work"),
             "--paths", str(ROOT.parents[1] / "src"),
+            "--add-data", f"{files('reportlab').joinpath('fonts', 'Vera.ttf')}:reportlab/fonts",
+            "--add-data", f"{files('reportlab').joinpath('fonts', 'VeraBd.ttf')}:reportlab/fonts",
+            "--add-data", f"{files('reportlab').joinpath('fonts', 'bitstream-vera-license.txt')}:reportlab/fonts",
             "--collect-data", "docx", "--collect-data", "pptx",
             # python-pptx opens notes via oxml/../templates. Its Python-only
             # oxml directory must exist on disk in the extracted worker.
