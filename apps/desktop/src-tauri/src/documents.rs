@@ -58,6 +58,7 @@ pub struct Opened {
     pub kind: Kind,
     pub pages: usize,
     pub layout: bool,
+    pub signing: bool,
     pub ocr_languages: Vec<String>,
     pub export_profiles: Vec<ExportProfile>,
     pub text: Option<String>,
@@ -69,6 +70,7 @@ pub struct Document {
     pub kind: Kind,
     pub pages: usize,
     pub layout: bool,
+    pub signing: bool,
     pub ocr_languages: Vec<String>,
     pub export_profiles: Vec<ExportProfile>,
     pub origin: PathBuf,
@@ -121,6 +123,7 @@ impl Documents {
             kind: document.kind,
             pages: document.pages,
             layout: document.layout,
+            signing: document.signing,
             ocr_languages: document.ocr_languages.clone(),
             export_profiles: document.export_profiles.clone(),
             text,
@@ -261,6 +264,7 @@ pub fn snapshot(path: &Path, job: &Job) -> Result<(Document, Option<String>), St
         asset_root: None,
         pages: 0,
         layout: false,
+        signing: false,
         ocr_languages: Vec::new(),
         export_profiles: Vec::new(),
         revision: 0,
@@ -310,6 +314,8 @@ pub fn snapshot(path: &Path, job: &Job) -> Result<(Document, Option<String>), St
             pages: usize,
             layout: bool,
             #[serde(default)]
+            signing: bool,
+            #[serde(default)]
             ocr_languages: Vec<String>,
             #[serde(default)]
             export_profiles: Vec<ExportProfile>,
@@ -322,6 +328,7 @@ pub fn snapshot(path: &Path, job: &Job) -> Result<(Document, Option<String>), St
         }
         doc.pages = info.pages;
         doc.layout = info.layout;
+        doc.signing = info.signing;
         doc.ocr_languages = info.ocr_languages;
         doc.export_profiles = info.export_profiles;
         None
@@ -381,6 +388,25 @@ impl Document {
         )
     }
 
+    pub(crate) fn sign_copy(
+        &self,
+        identity: &Path,
+        password: &str,
+        job: &Job,
+    ) -> Result<Vec<u8>, String> {
+        if !self.signing || password.chars().count() > 256 {
+            return Err("Signing unavailable or passphrase exceeds its limit.".into());
+        }
+        self.process_input(
+            &self.source(),
+            "sign-copy",
+            &[identity.into()],
+            52 * 1024 * 1024,
+            job,
+            Some(password.as_bytes()),
+        )
+    }
+
     fn process_input(
         &self,
         source: &Path,
@@ -394,9 +420,9 @@ impl Document {
             .map_err(|_| "Cannot allocate a local output.")?;
         let mut grants = Grants::read(source);
         grants.output = Some(output.path());
-        if operation == "edit" {
-            grants.request = args.first().map(Path::new);
-            grants.other = args.get(1).map(Path::new);
+        if matches!(operation, "edit" | "sign-copy" | "verify-signatures") {
+            grants.request = args.first().filter(|arg| *arg != "-").map(Path::new);
+            grants.other = args.get(1).filter(|arg| *arg != "-").map(Path::new);
         }
         let argv = [
             OsStr::new("1"),
@@ -424,6 +450,8 @@ impl Document {
                 Some(7) => "Object edit unavailable. Choose a supported occurrence and printable text that fits the original width.",
                 Some(6) => "OCR found no additional text.",
                 Some(5) => "This edit cannot preserve all catalog or navigation features.",
+                _ if operation == "sign-copy" => "Signing failed. Check the identity, passphrase and unsigned source.",
+                _ if operation == "verify-signatures" => "Cannot verify the signature structure or supplied evidence.",
                 _ if operation == "privacy-copy" => "Privacy export failed. Check the selected regions, passwords, document features and limits.",
                 _ if operation.starts_with("print-") => "Print preparation failed. Check page ranges, supported fonts, interactive forms and document limits.",
                 _ if operation.starts_with("import-") => {
@@ -620,6 +648,7 @@ mod tests {
             kind: Kind::Pdf,
             pages: 1,
             layout: false,
+            signing: false,
             ocr_languages: Vec::new(),
             export_profiles: Vec::new(),
             origin: original.canonicalize().unwrap(),

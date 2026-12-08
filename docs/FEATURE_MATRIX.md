@@ -23,7 +23,7 @@ Status: B = baseline implemented, partial or limited as described; P = planned; 
 | PDF-17 | Encryption/password/permissions | B | Create an AES-256 revision 6 protected copy with distinct user/owner passwords and print/copy permissions. Opening encrypted inputs in the workspace remains pending. |
 | PDF-18 | True permanent redaction/sanitize | B | Burn selected rectangles into displayed pixels and rebuild all pages. Output drops searchable text, metadata from the input, attachments and interactive objects. [Evidence](evidence/milestone-0.20.md) |
 | PDF-19 | Drawn e-signature | P | distinguish appearance from certificate |
-| PDF-20 | Digital signature/certification/validation | R | trust chain/revocation, timestamps |
+| PDF-20 | Digital signature/certification/validation | B | Optional incremental approval signatures and offline verification with an explicit trust root and CRL. Certification, timestamps and long-term validation remain open. [Evidence](evidence/milestone-0.21.md) |
 | PDF-21 | Accessibility tags/reading order | P | PDF/UA evaluation, screen reader |
 | PDF-22 | PDF/A, PDF/X, preflight/color | R | external validator, ICC/profile handling |
 | PDF-23 | Compare text and visual differences | P | alignment across changed page counts |

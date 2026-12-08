@@ -1,5 +1,6 @@
 import { Channel, invoke } from "@tauri-apps/api/core";
 
+import type { SignatureReport } from "./CertificatePanel";
 import type { PrivacyAction } from "./PrivacyPanel";
 import type { EditTool } from "./PdfEditBar";
 import type { EditableObject } from "./PdfObjectEditor";
@@ -10,7 +11,7 @@ import type { MarkdownHistory } from "./markdownModel";
 export type ActionId = "open" | "save" | "export" | "close" | "previousTab" | "nextTab";
 export type Action = { id: ActionId; label: string; shortcut: string };
 export type ExportProfile = "markdown" | "word-fixed" | "word-semantic" | "excel-us" | "excel-de" | "powerpoint" | "html" | "epub";
-export type Opened = { id: string; name: string; kind: "pdf" | "markdown"; pages: number; layout: boolean; ocr_languages: string[]; export_profiles: ExportProfile[]; text: string | null };
+export type Opened = { id: string; name: string; kind: "pdf" | "markdown"; pages: number; layout: boolean; signing: boolean; ocr_languages: string[]; export_profiles: ExportProfile[]; text: string | null };
 export type Tab = Opened & PdfState & { editTool: EditTool; editingPdf:boolean; draft: string; page: number; zoom: string; editorMode: "source" | "split" | "visual"; history: MarkdownHistory; assetRevision: number };
 
 export type JobNotice = (id: number | null) => void;
@@ -45,6 +46,8 @@ export const desktop = {
   savePdfCopy: (id:string, revision:number) => invoke<{name:string;state:PdfState} | null>("save_pdf_copy",{id,revision}),
   image: (id: string, relative: string) => invoke<ArrayBuffer>("markdown_image", { id, relative }),
   save: (id: string, text: string | null, notice: JobNotice, layout = false, profile: ExportProfile = "markdown") => documentJob<string | null>("save_document", { id, text, layout, profile }, notice),
+  verify: (tab: Tab, root: boolean, crl: boolean, notice: JobNotice) =>
+    documentJob<SignatureReport[] | null>("verify_signatures", {id: tab.id, revision: tab.revision, root, crl}, notice),
   privacy: (tab:Tab, action:PrivacyAction, notice: JobNotice) => documentJob<string|null>("privacy_copy",{id:tab.id,revision:tab.revision,action},notice),
   print: (tab: Tab, settings: PrintSettings, destination: PrintDestination, notice: JobNotice) =>
     documentJob<string | null>("print_document", {id: tab.id, request: {settings, destination, revision: tab.revision,

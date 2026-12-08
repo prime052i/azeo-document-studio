@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added optional local PKCS#12 approval signatures and offline PDF signature reports. OpenSSL independently verified the detached CMS signature and signed bytes. [Certificate evidence](docs/evidence/milestone-0.21.md)
+
 - Added image-only redacted copies and AES-256 protected exports in both shells. PDFium independently checked password handling, reader permissions and absence of a text layer on the redacted fixture. [Privacy evidence](docs/evidence/milestone-0.20.md)
 
 - Added AcroForm text filling and flattening, range-selected review marks and lossless compression to both shells. [Form and review evidence](docs/evidence/milestone-0.19.md)

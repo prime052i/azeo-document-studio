@@ -101,3 +101,7 @@ footer{display:flex;justify-content:space-between;align-items:center;gap:10px;mi
 .privacy-preview span { position: absolute; background: black; pointer-events: none; }
 dialog:has(#privacy-heading) { max-width: min(44rem, 92vw); max-height: 92vh; overflow: auto; }
 dialog:has(#privacy-heading) form { display: grid; gap: .6rem; margin: .8rem 0; }
+
+dialog:has(#certificate-heading) { max-width: min(40rem, 90vw); max-height: 90vh; overflow: auto; }
+#certificate-heading + fieldset, #certificate-heading + fieldset form { display: grid; gap: .65rem; }
+dialog:has(#certificate-heading) dd { margin-left: 1rem; overflow-wrap: anywhere; }

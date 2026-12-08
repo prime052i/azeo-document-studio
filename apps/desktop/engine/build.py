@@ -15,6 +15,7 @@ def main() -> None:
     options = argparse.ArgumentParser(description=__doc__)
     options.add_argument("--layout", action="store_true", help="include the pinned, locally installed Docling layout extra")
     options.add_argument("--ocr-models", type=Path, help="include verified local OCR models and their license")
+    options.add_argument("--signing", action="store_true", help="include the pinned local PDF signing extra")
     args = options.parse_args()
     modules = ["--exclude-module", "docling_parse", "--exclude-module", "docling_core"]
     if args.layout:
@@ -23,6 +24,13 @@ def main() -> None:
             options.error("install the project's layout extra before building a layout-enabled worker")
         modules = ["--copy-metadata", "docling-parse", "--copy-metadata", "docling-core",
                    "--collect-data", "docling_parse", "--collect-data", "docling_core"]
+    if args.signing:
+        from azeo_document_studio.pdf_signatures import available as signing_available
+        if not signing_available():
+            options.error("install the signing extra before building a signing-enabled worker")
+        modules.extend(["--copy-metadata", "pyHanko", "--collect-data", "pyhanko"])
+    else:
+        modules.extend(["--exclude-module", "pyhanko", "--exclude-module", "pyhanko_certvalidator"])
     if args.ocr_models:
         from importlib.util import find_spec
         from azeo_document_studio.ocr_models import DIGESTS, LICENSE_DIGEST, verified

@@ -111,6 +111,9 @@ pub struct RedactionRegion {
 #[derive(serde::Deserialize, Serialize)]
 #[serde(tag = "kind", rename_all = "lowercase", deny_unknown_fields)]
 pub enum PrivacyAction {
+    Sign {
+        passphrase: String,
+    },
     Encrypt {
         user_password: String,
         owner_password: String,
@@ -135,7 +138,24 @@ pub async fn privacy_copy(
         .lock()
         .map_err(|_| "Session unavailable.")?
         .pdf(&id, revision)?;
+    let mut identity = None;
     let suffix = match &action {
+        PrivacyAction::Sign { passphrase } => {
+            if !doc.signing || passphrase.chars().count() > 256 {
+                return Err("Signing unavailable or passphrase exceeds its limit.".into());
+            }
+            identity = crate::certificates::pick(
+                &window,
+                "Choose PKCS#12 identity",
+                &["p12", "pfx"],
+                "identity.p12",
+            )
+            .await?;
+            if identity.is_none() {
+                return Ok(None);
+            }
+            "signed"
+        }
         PrivacyAction::Encrypt {
             user_password,
             owner_password,
@@ -170,10 +190,10 @@ pub async fn privacy_copy(
     let Some(path) = select_output(
         panel,
         &window,
-        if suffix == "redacted" {
-            "Redacted-copy.pdf"
-        } else {
-            "Privacy-copy.pdf"
+        match suffix {
+            "redacted" => "Redacted-copy.pdf",
+            "signed" => "Signed-copy.pdf",
+            _ => "Privacy-copy.pdf",
         },
     )
     .await
@@ -192,8 +212,22 @@ pub async fn privacy_copy(
     let mut job = window.state::<Jobs>().submit_window(&window, on_job)?;
     tauri::async_runtime::spawn_blocking(move || {
         job.start()?;
-        let request = serde_json::to_vec(&action).map_err(|_| "Invalid privacy action.")?;
-        let bytes = doc.privacy_copy(&request, &job)?;
+        let bytes = match action {
+            PrivacyAction::Sign { passphrase } => {
+                let source = identity.as_deref().ok_or("Missing signing identity.")?;
+                if path
+                    .canonicalize()
+                    .is_ok_and(|destination| destination == source)
+                {
+                    return Err("Choose a destination separate from the identity.".into());
+                }
+                doc.sign_copy(source, &passphrase, &job)?
+            }
+            action => {
+                let request = serde_json::to_vec(&action).map_err(|_| "Invalid privacy action.")?;
+                doc.privacy_copy(&request, &job)?
+            }
+        };
         let store = app.state::<Sessions>();
         let docs = store.lock().map_err(|_| "Session unavailable.")?;
         docs.pdf(&id, revision)?;

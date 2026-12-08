@@ -1,5 +1,6 @@
 """Private desktop adapter. Only the Rust host supplies filesystem paths."""
 from contextlib import closing
+from dataclasses import asdict
 import json
 from pathlib import Path
 import sys
@@ -84,6 +85,29 @@ def run(arguments: list[str]) -> None:
             raise NoNewText("OCR found no additional text")
         Path(destination).write_bytes(result)
         return
+    if operation in {"sign-copy", "verify-signatures"}:
+        from azeo_document_studio.pdf_signatures import MAX_CREDENTIAL, sign_copy, verify
+
+        def read_credential(path: str) -> bytes:
+            with Path(path).open("rb") as stream:
+                content = stream.read(MAX_CREDENTIAL + 1)
+            if not 1 <= len(content) <= MAX_CREDENTIAL:
+                raise ValueError("Credential exceeds the validation budget")
+            return content
+
+        if operation == "sign-copy":
+            destination, identity = options
+            password = sys.stdin.buffer.read(1025)
+            if len(password) > 1024:
+                raise ValueError("Passphrase exceeds the signing budget")
+            output = sign_copy(data, read_credential(identity), password.decode("utf-8"))
+        else:
+            destination, root, crl = options
+            reports = verify(data, read_credential(root) if root != "-" else None,
+                             read_credential(crl) if crl != "-" else None)
+            output = json.dumps([asdict(report) for report in reports]).encode("utf-8")
+        Path(destination).write_bytes(output)
+        return
     destination, page_number = options
     if operation == "privacy-copy":
         from azeo_document_studio.pdf_privacy import Redaction, encrypt_copy, redacted_copy
@@ -112,7 +136,8 @@ def run(arguments: list[str]) -> None:
     elif operation == "inspect":
         output = str(len(inspect(data).pages)).encode("ascii")
     elif operation == "inspect-info":
-        output = json.dumps({"pages": len(inspect(data).pages), "layout": layout_available(),
+        from azeo_document_studio.pdf_signatures import available as signing_available
+        output = json.dumps({"pages": len(inspect(data).pages), "layout": layout_available(), "signing": signing_available(),
                              "ocr_languages": available_languages(), "export_profiles": ["word-semantic", "word-fixed", "excel-us", "excel-de", "powerpoint"]}).encode("ascii")
     elif operation == "powerpoint":
         from azeo_document_studio.slide_export import editable_slides
@@ -124,11 +149,9 @@ def run(arguments: list[str]) -> None:
         from azeo_document_studio.word_export import fixed_document, semantic_document
         output = fixed_document(data) if operation == "word-fixed" else semantic_document(data)
     elif operation == "fields":
-        from dataclasses import asdict
         from azeo_document_studio.pdf_forms import inspect_fields
         output = json.dumps([asdict(field) for field in inspect_fields(data)]).encode()
     elif operation == "objects":
-        from dataclasses import asdict
         from azeo_document_studio.pdf_objects import page_objects
         output = json.dumps([asdict(item) for item in page_objects(data, int(page_number))],allow_nan=False).encode("utf-8")
     elif operation == "render":

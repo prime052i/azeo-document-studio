@@ -17,6 +17,27 @@
     const tabs = [...document.querySelectorAll("[role=tab]")];
     const pdf = tabs.find(t => t.textContent.includes("PDF"));
     const md = tabs.find(t => t.textContent.includes("MD"));
+    if (pdf?.textContent.match(/(Sign|Verify) sample\.pdf/)) {
+      const button = label => [...document.querySelectorAll("button")].find(b => b.textContent === label);
+      button("Certificates…").click();
+      await until(() => $("dialog[open] select"), "open certificate panel");
+      if (pdf.textContent.includes("Verify")) {
+        for (const checkbox of document.querySelectorAll("dialog input[type=checkbox]")) checkbox.click();
+        button("Verify signatures").click();
+        await until(() => $("dialog dd") && $("dialog").textContent.includes("verified from supplied list"), "offline trust and CRL evidence");
+        expect([...document.querySelectorAll("dialog dd")].some(dd => dd.textContent === "trusted"), "local trust");
+      } else {
+        const select = $("dialog select");
+        Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value").set.call(select, "sign");
+        select.dispatchEvent(new Event("change", {bubbles:true}));
+        await until(() => $("dialog input[type=password]"), "passphrase input");
+        $("dialog input[type=password]").value = "fixture-password";
+        await invoke("smoke_select_export");
+        button("Choose identity and save…").click();
+        await until(() => $("footer [role=status]").textContent === "Saved Signed-copy.pdf", "save signed copy");
+      }
+      await invoke("smoke_result", {passed:true, detail:"Native certificate operation completed"}); return;
+    }
     if (pdf?.textContent.includes("Privacy sample.pdf")) {
       const button = label => [...document.querySelectorAll("button")].find(b => b.textContent === label);
       button("PDF privacy…").click();

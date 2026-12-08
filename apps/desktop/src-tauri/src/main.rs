@@ -1,4 +1,5 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+mod certificates;
 mod documents;
 mod jobs;
 mod markdown_assets;
@@ -459,6 +460,7 @@ fn main() {
             form_fields,
             pdf_commands::edit_pdf,
             pdf_commands::privacy_copy,
+            certificates::verify_signatures,
             pdf_commands::pdf_history,
             pdf_commands::save_pdf_copy,
             markdown_image,

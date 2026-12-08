@@ -32,12 +32,13 @@ async def invalid(request,exc):return JSONResponse({'detail':str(exc)},status_co
 
 @app.get('/',response_class=HTMLResponse)
 def home():
+    from .pdf_signatures import available as signing_available
     from .docling_layout import available
     from .ocr_models import LANGUAGES, available_languages
     ocr_choices = "".join(f'<option value="ocr-{code}">Searchable PDF ({LANGUAGES[code]})</option>'
                           for code in available_languages())
     layout_choice = '<option value="layout-md">Markdown package with native reading order</option>' if available() else ""
-    return HTMLResponse((WEB/'index.html').read_text().replace('__SESSION_TOKEN__',TOKEN).replace('__LAYOUT_OPTION__', layout_choice + ocr_choices),headers={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'"})
+    return HTMLResponse((WEB/'index.html').read_text().replace('__SESSION_TOKEN__',TOKEN).replace('__SIGNATURE_BUTTON__','<button id="signatures" disabled>Certificates…</button>' if signing_available() else '').replace('__LAYOUT_OPTION__', layout_choice + ocr_choices),headers={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'"})
 
 @app.post('/api/documents',dependencies=[Depends(auth)])
 def upload(file:UploadFile=File(...)):
@@ -87,6 +88,39 @@ def edited_copy(id: str, request: PdfEditRequest) -> Response:
     result = apply_edit(data(id), edit, other)
     return Response(result, media_type='application/pdf',
                     headers={'Content-Disposition': 'attachment; filename="edited-copy.pdf"'})
+
+
+class SigningRequest(BaseModel):
+    identity: SecretStr
+    passphrase: SecretStr
+
+
+class VerificationRequest(BaseModel):
+    root: str | None = None
+    crl: str | None = None
+
+
+def credential_bytes(value: str) -> bytes:
+    import base64
+    if len(value)>2_800_000:
+        raise ValueError("Credential exceeds the size limit")
+    try:
+        return base64.b64decode(value,validate=True)
+    except ValueError as exc:
+        raise ValueError("Invalid credential encoding") from exc
+
+
+@app.post("/api/documents/{id}/signed-copy",dependencies=[Depends(auth)])
+def signed_copy(id: str, body: SigningRequest) -> Response:
+    from .pdf_signatures import sign_copy
+    output=sign_copy(data(id),credential_bytes(body.identity.get_secret_value()),body.passphrase.get_secret_value())
+    return Response(output,media_type="application/pdf",headers={"Cache-Control":"no-store"})
+
+
+@app.post("/api/documents/{id}/verify-signatures",dependencies=[Depends(auth)])
+def signature_report(id: str, body: VerificationRequest):
+    from .pdf_signatures import verify
+    return verify(data(id),credential_bytes(body.root) if body.root else None,credential_bytes(body.crl) if body.crl else None)
 
 
 class RegionInput(BaseModel):

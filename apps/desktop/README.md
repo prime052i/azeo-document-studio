@@ -43,3 +43,7 @@ In the project environment install `python -m pip install -e ".[desktop-build,la
 ## Searchable PDF development build
 
 An OCR-enabled worker adds **Edit PDF → Recognize text**. Pick English, French or German, apply, then use Find and **Save edited PDF as…**. The operation supports cancellation and undo. Build with the `ocr` and `desktop-build` extras and `python apps/desktop/engine/build.py --ocr-models /path/to/tessdata`. Add `--layout` when both optional profiles are required. [Model provisioning](../../docs/CONVERSION.md#offline-searchable-pdf)
+
+## Certificate signatures
+
+With Python 3.11 or later, install `python -m pip install -e ".[desktop-build,signing]"` at the repository root. Include `--signing` when running `python apps/desktop/engine/build.py`, then rebuild the shell. Open **Certificates…** to sign an unsigned, form-free PDF with a local PKCS#12 identity, or verify signatures using an optional trust root and certificate revocation list. Verification works offline. Without revocation evidence, the report shows **unknown**. [Scope and verification](../../docs/evidence/milestone-0.21.md)

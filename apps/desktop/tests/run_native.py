@@ -67,6 +67,20 @@ def main() -> None:
             writer.append_pages_from_reader(PdfReader(BytesIO(drawing.getvalue())))
             writer.add_attachment("metadata.txt", b"reference")
             writer.write(pdf)
+        sign_run = "--signatures" in sys.argv[2:]
+        verify_run = "--verify-signatures" in sys.argv[2:]
+        if sign_run or verify_run:
+            sys.path.insert(0, str(REPO / "tests"))
+            from privacy_samples import privacy_sample
+            from signature_samples import signature_material
+            from azeo_document_studio.pdf_signatures import sign_copy, verify
+            identity, root, good, _ = signature_material()
+            (work / "identity.p12").write_bytes(identity)
+            (work / "root.der").write_bytes(root)
+            (work / "evidence.crl").write_bytes(good)
+            pdf = work / ("Sign sample.pdf" if sign_run else "Verify sample.pdf")
+            source = privacy_sample()
+            pdf.write_bytes(source if sign_run else sign_copy(source, identity, "fixture-password"))
         privacy_run = "--privacy" in sys.argv[2:]
         if privacy_run:
             sys.path.insert(0,str(REPO/"tests"))
@@ -175,6 +189,14 @@ def main() -> None:
         assert not leftovers, f"Native shutdown left {len(leftovers)} document or worker directories"
         if capture:
             shutil.copyfile(work / "editor.png", capture)
+        if sign_run or verify_run:
+            assert pdf.read_bytes() == pdf_source
+            if sign_run:
+                copy = (work / "Signed-copy.pdf").read_bytes()
+                assert copy.startswith(pdf_source)
+                [report] = verify(copy, root, good)
+                assert report.signature_valid and report.trust == "trusted"
+            return
         if benchmark:
             return
         if privacy_run:

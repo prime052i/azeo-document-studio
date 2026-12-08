@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { desktop, type Tab } from "./workspace";
 import type { Region } from "./pdfEdits";
 
-export type PrivacyAction = {kind:"encrypt";user_password:string;owner_password:string;allow_print:boolean;allow_copy:boolean}
+export type PrivacyAction = {kind:"sign";passphrase:string} | {kind:"encrypt";user_password:string;owner_password:string;allow_print:boolean;allow_copy:boolean}
   | {kind:"redact";regions:{page:number;rect:Region}[]};
 
 export function PrivacyPanel({tab,close,save}:{tab:Tab;close:()=>void;save:(action:PrivacyAction)=>void}) {
