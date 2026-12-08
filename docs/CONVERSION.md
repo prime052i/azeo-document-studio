@@ -85,3 +85,7 @@ Choose **Editable Word** or **Fixed-layout Word** in the native export format me
 ## Typed Excel profiles
 
 Select **Typed Excel · US locale** or **Typed Excel · German locale** for native Excel numbers and dates. Choose the locale used in the source PDF. For example, the displayed value `+2.500` means 2.5 in the US profile and 2500 in the German profile. Both preserve the original text in **Cell evidence**. Each row maps a workbook cell to its PDF coordinates, unit and table. **Table images** provides source crops. The string-only workbook remains available in the browser. [Excel qualification](evidence/milestone-0.14.md)
+
+## Editable PowerPoint slides
+
+Choose **Editable PowerPoint** on desktop or **PowerPoint with editable shapes** in the browser. Horizontal text in supported font families, solid rectangles and straight connectors retain their painting order. Each output uses a common slide canvas. Pages with complex artwork, clipping, images or unsupported text use a reference image with a reason in the notes. The PPTX includes source-page images and a shape map in `customXml/azeo-slide-map.xml`. [PowerPoint exercise](evidence/milestone-0.15.md)

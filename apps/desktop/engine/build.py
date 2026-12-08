@@ -1,5 +1,6 @@
 """Build the platform-local PDF adapter for Tauri externalBin."""
 import argparse
+from importlib.resources import files
 import os
 from pathlib import Path
 import shutil
@@ -46,7 +47,11 @@ def main() -> None:
             sys.executable, "-m", "PyInstaller", "--noconfirm", "--onefile", "--name", "azeo-engine",
             "--specpath", tmp, "--distpath", tmp, "--workpath", str(Path(tmp) / "work"),
             "--paths", str(ROOT.parents[1] / "src"),
-            "--collect-data", "docx", "--collect-data", "pdfminer", "--collect-all", "pypdfium2_raw",
+            "--collect-data", "docx", "--collect-data", "pptx",
+            # python-pptx opens notes via oxml/../templates. Its Python-only
+            # oxml directory must exist on disk in the extracted worker.
+            "--add-data", f"{files('pptx.oxml').joinpath('__init__.py')}:pptx/oxml",
+            "--collect-data", "pdfminer", "--collect-all", "pypdfium2_raw",
             "--copy-metadata", "pdfplumber", "--copy-metadata", "pypdfium2",
             "--copy-metadata", "pdfminer.six", *modules, str(ROOT / "engine" / "worker.py"),
         ], check=True, cwd=tmp)

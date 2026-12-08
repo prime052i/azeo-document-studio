@@ -87,7 +87,10 @@ def run(arguments: list[str]) -> None:
         output = str(len(inspect(data).pages)).encode("ascii")
     elif operation == "inspect-info":
         output = json.dumps({"pages": len(inspect(data).pages), "layout": layout_available(),
-                             "ocr_languages": available_languages(), "export_profiles": ["word-semantic", "word-fixed", "excel-us", "excel-de"]}).encode("ascii")
+                             "ocr_languages": available_languages(), "export_profiles": ["word-semantic", "word-fixed", "excel-us", "excel-de", "powerpoint"]}).encode("ascii")
+    elif operation == "powerpoint":
+        from azeo_document_studio.slide_export import editable_slides
+        output = editable_slides(data)
     elif operation in {"excel-us", "excel-de"}:
         from azeo_document_studio.table_workbook import structured_workbook
         output = structured_workbook(extract_document(data), pdf=data, locale="en-US" if operation=="excel-us" else "de-DE")

@@ -131,7 +131,7 @@ function Workspace() {
       } else if (target && (id === "save" || id === "export")) {
         setStatus(id === "save" ? "Saving Markdown…" : "Exporting Markdown package…");
         const profile = target.kind === "pdf" && target.export_profiles.includes(pdfExport) ? pdfExport : "markdown";
-        if (profile !== "markdown") setStatus(profile.startsWith("excel-") ? "Exporting Excel workbook…" : "Exporting Word document…");
+        if (profile !== "markdown") setStatus("Exporting document…");
         const saved = await desktop.save(target.id, target.kind === "markdown" ? target.draft : null, setJobId, target.kind === "pdf" && target.layout && layoutExport && profile === "markdown", profile);
         if (!saved) { setStatus("Save cancelled"); return; }
         if (target.kind === "markdown") change(target.id, { name: saved, text: target.draft, assetRevision:target.assetRevision+1 });
@@ -174,6 +174,7 @@ function Workspace() {
           value={active.export_profiles.includes(pdfExport) ? pdfExport : "markdown"} onChange={e => setPdfExport(e.target.value as typeof pdfExport)}>
           <option value="markdown">Markdown package</option>
           {active.export_profiles.includes("word-semantic") && <option value="word-semantic">Editable Word</option>}
+          {active.export_profiles.includes("powerpoint") && <option value="powerpoint">Editable PowerPoint</option>}
           {active.export_profiles.includes("excel-us") && <option value="excel-us">Typed Excel · US locale</option>}
           {active.export_profiles.includes("excel-de") && <option value="excel-de">Typed Excel · German locale</option>}
           {active.export_profiles.includes("word-fixed") && <option value="word-fixed">Fixed-layout Word</option>}

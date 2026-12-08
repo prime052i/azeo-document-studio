@@ -67,6 +67,12 @@ def main() -> None:
             writer.append_pages_from_reader(PdfReader(BytesIO(drawing.getvalue())))
             writer.add_attachment("metadata.txt", b"reference")
             writer.write(pdf)
+        slide_run = "--slides" in sys.argv[2:]
+        if slide_run:
+            sys.path.insert(0,str(REPO/"tests"))
+            from slide_samples import slide_pages
+            pdf = work/"PowerPoint study.pdf"
+            pdf.write_bytes(slide_pages())
         excel_locale = next((p for p in ("us","de") if "--excel-"+p in sys.argv[2:]), None)
         if excel_locale:
             sys.path.insert(0,str(REPO/"tests"))
@@ -139,6 +145,12 @@ def main() -> None:
         if capture:
             shutil.copyfile(work / "editor.png", capture)
         if benchmark:
+            return
+        if slide_run:
+            from pptx import Presentation
+            deck = Presentation(work/"Calibration.pptx")
+            assert len(deck.slides[0].shapes)==5 and deck.slides[0].shapes[1].text=="Calibration report"
+            assert pdf.read_bytes()==pdf_source
             return
         if excel_locale:
             from openpyxl import load_workbook

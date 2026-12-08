@@ -33,12 +33,14 @@ pub enum ExportProfile {
     WordFixed,
     ExcelUs,
     ExcelDe,
+    Powerpoint,
 }
 
 impl ExportProfile {
     pub fn format(self) -> (&'static str, &'static str) {
         match self {
             Self::Markdown => ("Markdown package", "zip"),
+            Self::Powerpoint => ("PowerPoint presentation", "pptx"),
             Self::ExcelUs | Self::ExcelDe => ("Excel workbook", "xlsx"),
             Self::WordSemantic | Self::WordFixed => ("Word document", "docx"),
         }
@@ -439,6 +441,7 @@ impl Document {
             ExportProfile::Markdown if layout => "export-layout",
             ExportProfile::Markdown => "export",
             ExportProfile::WordFixed => "word-fixed",
+            ExportProfile::Powerpoint => "powerpoint",
             ExportProfile::ExcelUs => "excel-us",
             ExportProfile::ExcelDe => "excel-de",
             ExportProfile::WordSemantic => "word-semantic",

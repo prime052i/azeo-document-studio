@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added editable PowerPoint text, rectangles and straight connectors for supported PDF pages. Each slide records its PDF source and preserves reference pixels. [PowerPoint evidence](docs/evidence/milestone-0.15.md)
+
 - Added US and German typed Excel exports with original cell strings, source coordinates, units and table images. Reopened both profiles in Calc and checked the W3C numerical fixture. [Excel evidence](docs/evidence/milestone-0.14.md)
 
 - Added semantic and fixed-layout Word profiles to the native and browser exporters. Reopened editable paragraphs, table merges, Office Math and source references, and compared rendered pages against the PDF. [Word evidence](docs/evidence/milestone-0.13.md)

@@ -37,7 +37,7 @@ Status: B = baseline implemented, partial or limited as described; P = planned; 
 | CV-01 | PDF → Markdown | B | ZIP with native line/table bounds, Markdown ranges, hashed page PNGs and source PDF. macOS ARM64 core/API and Chrome export verified ([evidence](evidence/milestone-0.2.md)) |
 | CV-02 | PDF → Word | B | Semantic headings, paragraphs, merged tables, source images and Office Math. Fixed-layout sections preserve source dimensions. Custom paper sizes can round in external renderers. [Evidence](evidence/milestone-0.13.md) |
 | CV-03 | PDF → Excel | B | Baseline page sheets and a structured workbook with physical merges, continuation and source mapping. Optional US/German typing preserves raw strings in a cell map and adds source-table crops. [Structures](evidence/milestone-0.11.md) · [Typed values](evidence/milestone-0.14.md) |
-| CV-04 | PDF → PowerPoint | B | page images + optional native text notes, not editable slides |
+| CV-04 | PDF → PowerPoint | B | Editable horizontal text, rectangular fills/outlines and straight connectors on supported pages. Complex pages use a labeled page image. [Evidence](evidence/milestone-0.15.md) |
 | CV-05 | PDF → HTML/EPUB/JSON/CSV | P | JSON included in MD package only |
 | CV-06 | Markdown → PDF | B | basic heading/text PDF or browser print; no math/assets |
 | CV-07 | Markdown → DOCX/PPTX/XLSX/HTML/EPUB | P | explicit target semantics and adapter |

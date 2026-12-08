@@ -78,9 +78,9 @@
     }
     expect(document.activeElement === pdf, "active PDF tab receives keyboard focus");
     const office = pdf.textContent.match(/(Word|Excel) (semantic|fixed|us|de)\.pdf/);
-    if (office) {
-      const profile = office[1].toLowerCase()+"-"+office[2];
-      const extension = office[1] === "Word" ? "docx" : "xlsx";
+    if (office || pdf.textContent.includes("PowerPoint study.pdf")) {
+      const profile = office ? office[1].toLowerCase()+"-"+office[2] : "powerpoint";
+      const extension = office ? (office[1] === "Word" ? "docx" : "xlsx") : "pptx";
       const select = $(".tools label select");
       expect(select, "worker advertises Office export");
       Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value").set.call(select, profile);

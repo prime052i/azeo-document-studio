@@ -1,0 +1,16 @@
+# 0.15 editable PowerPoint reconstruction
+
+## Scope and acceptance
+
+The existing PowerPoint profiles place a page image on each slide and can add native text to speaker notes. Implement an additive profile with editable horizontal text, straight connectors and rectangular fills/strokes for a conservative native subset. Preserve painting order and fit differing displayed page sizes to a common slide canvas. Pages containing unsupported clipping, text rendering, images or complex drawing use a visible full-page fallback and an explicit reason. Store original page evidence and a source-to-shape map in the PPTX. Preserve earlier profiles.
+
+Exercise an authored slide with known source positions, fonts, colors, shapes and z-order. Reopen and count editable shapes, edit text and move a rectangle, independently render slides, and measure geometry and appearance against PDF reference pixels. Check mixed page sizes, rotation, raster fallback, source integrity and bounded inputs. Expose the profile in both normal desktop and browser export controls. Reuse existing PDF and OOXML dependencies. Rollback rebuilds the earlier worker and removes the optional profile.
+
+## Executed checks
+
+- `python -m pytest -q tests/test_slides.py` exercised source hashes, shape order and coordinates, editable text, colors, references, mixed page sizes, clipping, hidden text and API export. The first fixture page produced two text boxes, two rectangles and one connector. The second retained its image on a letterboxed slide.
+- `python tests/qualify_slides.py <soffice>` rendered the original and edited decks in LibreOffice Impress 26.8.3.1. Removing the title cleared its previous glyphs, and moving the rectangle cleared its original position and painted the new position. Mean absolute RGB channel error against PDF reference pixels was 1.6174/255 on the editable page and 0.1666/255 on the image slide. This is a two-page synthetic benchmark.
+- `.venv/bin/python -m pytest -q` passed 94 tests with ten optional skips. The environment with OCR models and optional layout dependencies passed all 104. Both emitted the existing Starlette test-client deprecation warning. The TypeScript build, ten Rust tests and Clippy with all features passed.
+- `python tests/browser_markdown_smoke.py <port> --slides --excel --word --equations --tables --layout --ocr` downloaded and reopened the editable deck through Chrome 158.0.8127.108 and exercised the earlier profiles.
+- The initial native export identified a packaging fault in notes creation. The frozen worker contained the XML templates but lacked the physical directory traversed by python-pptx to read them. The build now extracts the upstream package initializer at that path.
+- After rebuilding, `caffeinate -i python apps/desktop/tests/run_native.py <smoke-binary> --slides` exercised cancellation, actual Save As and deck reopen with the original PDF intact. The extracted ad-hoc sealed development archive passed `codesign --verify --deep --strict` and `python apps/desktop/tests/check_packaged_worker.py <worker> --layout --ocr --tables --equations --word --excel --slides`. The SHA-256 of `apps/desktop/build/Azeo-Document-Studio-0.15-dev-macOS-arm64.zip` is `c583232c5c1eb195dd1dbff23e15497c4ceaf0556ef1ca3a180d46a54d4dca4f`. Native Windows and broader presentation fidelity qualification remain open.

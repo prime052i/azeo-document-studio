@@ -7,7 +7,7 @@ import tempfile
 from zipfile import ZipFile
 
 
-def check(executable: Path, layout: bool = False, ocr: bool = False, tables: bool = False, equations: bool = False, word: bool = False, excel: bool = False) -> None:
+def check(executable: Path, layout: bool = False, ocr: bool = False, tables: bool = False, equations: bool = False, word: bool = False, excel: bool = False, slides: bool = False) -> None:
     fixture = Path(__file__).resolve().parents[3] / "tests/fixtures/native-map-0.1.zip"
     with ZipFile(fixture) as old, tempfile.TemporaryDirectory() as tmp:
         pdf = Path(tmp) / "fixture.pdf"
@@ -65,6 +65,13 @@ def check(executable: Path, layout: bool = False, ocr: bool = False, tables: boo
                     assert doc.tables[0].cell(0,1).text=="-0.82"
                 with ZipFile(result) as word_file:
                     assert word_file.read("customXml/azeo-source-map.xml")
+        if slides:
+            sys.path.insert(0, str(fixture.parents[1]))
+            from slide_samples import slide_pages
+            from pptx import Presentation
+            pdf.write_bytes(slide_pages())
+            subprocess.run([str(executable),"1","powerpoint",str(pdf),str(result),"0"],check=True,timeout=120,cwd=tmp)
+            assert Presentation(result).slides[0].shapes[1].text=="Calibration report"
         if equations:
             sys.path.insert(0, str(fixture.parents[1]))
             from equation_samples import equation_pages
@@ -93,4 +100,4 @@ def check(executable: Path, layout: bool = False, ocr: bool = False, tables: boo
 
 
 if __name__ == "__main__":
-    check(Path(sys.argv[1]).resolve(), "--layout" in sys.argv[2:], "--ocr" in sys.argv[2:], "--tables" in sys.argv[2:], "--equations" in sys.argv[2:], "--word" in sys.argv[2:], "--excel" in sys.argv[2:])
+    check(Path(sys.argv[1]).resolve(), "--layout" in sys.argv[2:], "--ocr" in sys.argv[2:], "--tables" in sys.argv[2:], "--equations" in sys.argv[2:], "--word" in sys.argv[2:], "--excel" in sys.argv[2:], "--slides" in sys.argv[2:])

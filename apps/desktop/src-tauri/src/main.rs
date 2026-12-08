@@ -216,6 +216,7 @@ async fn save_document(
             (Kind::Markdown, _) => "Review-copy.md",
             (_, ExportProfile::Markdown) => "Calibration.zip",
             (_, ExportProfile::ExcelUs | ExportProfile::ExcelDe) => "Calibration.xlsx",
+            (_, ExportProfile::Powerpoint) => "Calibration.pptx",
             _ => "Calibration.docx",
         },
     )

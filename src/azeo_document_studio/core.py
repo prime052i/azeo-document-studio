@@ -24,6 +24,9 @@ def extract(data: bytes) -> list[LegacyPage]:
 def convert(data:bytes, fmt:str, mode:str='editable'):
     if fmt == "md" and mode in {"editable", "visual", "layout"}:
         return write_package(data, extract_document(data, include_assets=True), render, layout=mode == "layout"), "zip"
+    if fmt == "pptx" and mode == "reconstruct":
+        from .slide_export import editable_slides
+        return editable_slides(data), "pptx"
     if fmt == "docx" and mode in {"semantic", "fixed"}:
         from .word_export import fixed_document, semantic_document
         return (fixed_document(data) if mode == "fixed" else semantic_document(data)), "docx"
