@@ -89,3 +89,9 @@ Select **Typed Excel · US locale** or **Typed Excel · German locale** for nati
 ## Editable PowerPoint slides
 
 Choose **Editable PowerPoint** on desktop or **PowerPoint with editable shapes** in the browser. Horizontal text in supported font families, solid rectangles and straight connectors retain their painting order. Each output uses a common slide canvas. Pages with complex artwork, clipping, images or unsupported text use a reference image with a reason in the notes. The PPTX includes source-page images and a shape map in `customXml/azeo-slide-map.xml`. [PowerPoint exercise](evidence/milestone-0.15.md)
+
+## Office text import and Markdown publishing
+
+On desktop, open a DOCX, XLSX or PPTX through **Open document**. In the browser, choose **Import Office**. Word body paragraphs, supported heading styles and table-cell text are included. Excel shows sheet names and cell addresses, original scalar strings, formula text and available cached values. Dates formatted from serial numbers retain their underlying number. PowerPoint preserves slide order, shape text and speaker notes. Compare the original when formatting, images, charts, revisions, headers or hidden content matter. The importer reads package XML locally. It rejects macro-enabled formats and embedded objects.
+
+Select HTML or EPUB under **Publication format** and choose **Export Markdown**. The output includes draft edits, headings, lists, code and tables. Image references become labeled text, and link destinations remain visible and inactive. EPUB includes a contents list linked to its headings. Use **Save Markdown** in the browser or **Save as** on desktop for the editable source. To publish PDF text from the browser, use **Extract Markdown**, review the draft, then export. The Markdown ZIP remains available when page images are required. [Interchange exercise](evidence/milestone-0.16.md)

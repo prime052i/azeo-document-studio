@@ -61,7 +61,10 @@ async fn open_document(
     let Some(selected) = AsyncFileDialog::new()
         .set_parent(&window)
         .set_title("Open document")
-        .add_filter("PDF and Markdown", &["pdf", "md", "markdown"])
+        .add_filter(
+            "Documents",
+            &["pdf", "md", "markdown", "docx", "xlsx", "pptx"],
+        )
         .pick_file()
         .await
     else {
@@ -188,6 +191,7 @@ async fn save_document(
         .set_parent(&window)
         .set_directory(doc.origin.parent().ok_or("Missing source folder.")?);
     let (label, extension) = profile.format();
+    let publishing = matches!(profile, ExportProfile::Html | ExportProfile::Epub);
     let panel = match doc.kind {
         Kind::Pdf if text.is_none() => panel
             .set_title(format!("Export {label}"))
@@ -202,10 +206,17 @@ async fn save_document(
                 .as_ref()
                 .is_some_and(|s| s.len() <= documents::MAX_MARKDOWN) =>
         {
-            panel
-                .set_title("Save Markdown as")
-                .add_filter("Markdown", &["md", "markdown"])
-                .set_file_name(format!("{stem}-copy.md"))
+            if publishing {
+                panel
+                    .set_title(format!("Export {label}"))
+                    .add_filter(label, &[extension])
+                    .set_file_name(format!("{stem}.{extension}"))
+            } else {
+                panel
+                    .set_title("Save Markdown as")
+                    .add_filter("Markdown", &["md", "markdown"])
+                    .set_file_name(format!("{stem}-copy.md"))
+            }
         }
         _ => return Err("Invalid output or Markdown exceeds 2 MiB.".into()),
     };
@@ -213,6 +224,8 @@ async fn save_document(
         panel,
         &window,
         match (doc.kind, profile) {
+            (_, ExportProfile::Html) => "Review.html",
+            (_, ExportProfile::Epub) => "Review.epub",
             (Kind::Markdown, _) => "Review-copy.md",
             (_, ExportProfile::Markdown) => "Calibration.zip",
             (_, ExportProfile::ExcelUs | ExportProfile::ExcelDe) => "Calibration.xlsx",
@@ -228,6 +241,9 @@ async fn save_document(
         Kind::Pdf => path
             .extension()
             .is_some_and(|ext| ext.eq_ignore_ascii_case(extension)),
+        Kind::Markdown if publishing => path
+            .extension()
+            .is_some_and(|ext| ext.eq_ignore_ascii_case(extension)),
         Kind::Markdown => documents::markdown_path(&path),
     };
     if !valid {
@@ -240,6 +256,7 @@ async fn save_document(
     tauri::async_runtime::spawn_blocking(move || {
         job.start()?;
         let bytes = match text {
+            Some(value) if publishing => doc.publish(&value, profile, &job)?,
             Some(value) => value.into_bytes(),
             None => doc.export(&job, profile, layout)?,
         };
@@ -253,7 +270,9 @@ async fn save_document(
         docs.check_destination(&path)?;
         job.publish()?;
         documents::save_atomic(&path, &bytes, &confirmed)?;
-        docs.rebind_saved_markdown(&id, path);
+        if !publishing {
+            docs.rebind_saved_markdown(&id, path);
+        }
         Ok::<(), String>(())
     })
     .await

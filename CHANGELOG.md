@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added local DOCX, XLSX and PPTX text import to the Markdown editors. HTML and EPUB export the current draft, including unsaved edits. Three independently resaved Office documents produced EPUBs passing EPUBCheck. [Interchange evidence](docs/evidence/milestone-0.16.md)
+
 - Added editable PowerPoint text, rectangles and straight connectors for supported PDF pages. Each slide records its PDF source and preserves reference pixels. [PowerPoint evidence](docs/evidence/milestone-0.15.md)
 
 - Added US and German typed Excel exports with original cell strings, source coordinates, units and table images. Reopened both profiles in Calc and checked the W3C numerical fixture. [Excel evidence](docs/evidence/milestone-0.14.md)

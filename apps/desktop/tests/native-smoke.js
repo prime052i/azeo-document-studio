@@ -17,6 +17,27 @@
     const tabs = [...document.querySelectorAll("[role=tab]")];
     const pdf = tabs.find(t => t.textContent.includes("PDF"));
     const md = tabs.find(t => t.textContent.includes("MD"));
+    if (md?.textContent.includes("Source report.docx")) {
+      md.click();
+      await until(() => $("#source")?.value.includes("Calibration review"), "imported Markdown");
+      expect(md.querySelector(".dirty"), "import opens as an unsaved draft");
+      const edit = $("#source");
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set.call(edit, edit.value+"\nAdded measurement");
+      edit.dispatchEvent(new Event("input",{bubbles:true}));
+      const button = label => [...document.querySelectorAll(".tools button")].find(b => b.textContent === label);
+      for (const format of ["html","epub"]) {
+        const select = $(".tools select");
+        Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,"value").set.call(select,format);
+        select.dispatchEvent(new Event("change",{bubbles:true}));
+        await invoke("smoke_select_export"); button("Export Markdown…").click();
+        await until(() => $("footer [role=status]").textContent === "Saved Review."+format, "published draft");
+        expect(md.querySelector(".dirty") && md.textContent.includes("Source report.docx"), "publication retains draft");
+      }
+      await invoke("smoke_select_export"); button("Save as…").click();
+      await until(() => md.textContent.includes("Review-copy.md") && !md.querySelector(".dirty"), "saved Markdown copy");
+      await invoke("smoke_result",{passed:true,detail:"Office import, edited draft, HTML, EPUB and Markdown Save As"});
+      return;
+    }
     if (tabs.every(t => t.textContent.includes("PDF"))) {
       const active = $('[role=tab][aria-selected="true"]');
       const button = label => [...document.querySelectorAll("button")].find(b => b.textContent === label);

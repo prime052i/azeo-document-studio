@@ -23,7 +23,7 @@ Open http://127.0.0.1:8765 if the browser does not open. Stop with Ctrl+C. Use o
 - Native and browser Markdown packages preserve ruled cell spans. The browser can export merged and continued tables to Excel with a source-page map. [Table export](docs/CONVERSION.md#reconstructed-ruled-tables)
 - Supported native equalities export as LaTeX with source crops and editable Office Math in a Word review document. [Formula coverage](docs/CONVERSION.md#native-equations)
 - Real PDF page rendering and navigation; native text and heuristic table extraction.
-- Markdown authoring, safe basic preview, open/save, browser print, basic text PDF export.
+- Markdown authoring, safe basic preview, open/save, browser print, basic text PDF export. Open DOCX, XLSX or PPTX as a Markdown draft. Publish a draft as HTML or EPUB with offline text and tables. [Office import and publishing](docs/CONVERSION.md#office-text-import-and-markdown-publishing)
 - PDF → Markdown ZIP containing the source PDF, per-page PNGs, text, tables and a manifest. The versioned document model maps native lines, detected tables and image references to exact Markdown ranges and source-page coordinates.
 - PDF → DOCX semantic content or fixed-layout page sections from the native and browser shells; XLSX detected tables; PPTX page images with optional speaker notes or editable native text, rectangles and straight connectors on supported pages. [PowerPoint coverage](docs/evidence/milestone-0.15.md)
 - Native PDF editing supports rotation, crop, reordering, extraction, merge, text notes and highlights with undo/redo and atomic Save As. The browser organizer and local API also produce edited copies.

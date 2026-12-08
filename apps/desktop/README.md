@@ -1,6 +1,6 @@
 # Native desktop workspace
 
-The Tauri 2 development shell opens up to eight local PDF and UTF-8 Markdown documents. Each tab keeps its page, zoom or draft. The File menu and toolbar open native file panels. PDF export calls the same versioned Markdown package adapter as the browser. Markdown Save As writes a separate file. The PDF viewer supports native text selection, document search, thumbnails, outline and tiled detail zoom. Browser preview, Office exports and browser print remain available via the repository's Python entry point.
+The Tauri 2 development shell opens up to eight local PDF, Markdown and supported Office documents. Each tab keeps its page, zoom or draft. The File menu and toolbar open native file panels. PDF export calls the same versioned Markdown package adapter as the browser. Markdown Save As writes a separate file. The PDF viewer supports native text selection, document search, thumbnails, outline and tiled detail zoom. Browser preview, Office exports and browser print remain available via the repository's Python entry point.
 
 ## Build and run
 
@@ -28,6 +28,7 @@ The shell embeds its compiled React assets. The PDF adapter is a sibling executa
 - Choose Edit PDF to rotate the current page, reorder or extract a page sequence, or append another open PDF. Crop, highlight and note accept a dragged rectangle or numeric percentages. Enter note text before applying. The page preview updates after each successful edit. Use Undo PDF edit, Redo PDF edit or Save edited PDF as. Cmd/Ctrl+S also saves the edited copy. Cropping only changes the visible area.
 - In Markdown, use the View selector for Source, Split or Visual. Split pairs the source with a read-only preview. Click a preview block to select its source and use the heading selector to jump within the document. Sync panes links their scroll positions.
 - Visual mode edits single-line text directly, including headings and table cells. Edit equation changes LaTeX. Image properties edits the reference and alternative text. Static PNG previews resolve relative to the Markdown file. The source view preserves other formats and raw syntax. Undo and Redo work across view changes within each tab.
+- Open a DOCX, XLSX or PPTX to import its text into an unsaved Markdown tab. Choose HTML or EPUB under Publication format and use Export Markdown. Save As writes an editable Markdown copy. [Coverage](../../docs/evidence/milestone-0.16.md)
 - Edit Markdown as UTF-8 and use Cmd/Ctrl+S to choose a destination. Open source files are protected. Closing an edited tab or quitting with unsaved work prompts for confirmation. Crash recovery remains a later milestone.
 
 ## Verification

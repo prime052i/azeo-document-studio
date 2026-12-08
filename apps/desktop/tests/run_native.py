@@ -111,6 +111,13 @@ def main() -> None:
             canvas.save()
         edit_run = "--pdf-edits" in sys.argv[2:]
         first = notes
+        office_run = "--office" in sys.argv[2:]
+        if office_run:
+            sys.path.insert(0, str(REPO/"tests"))
+            from interchange_samples import office_fixture
+            office_source = office_fixture("docx")
+            first = work / "Source report.docx"
+            first.write_bytes(office_source)
         if edit_run:
             first = work / "Appendix.pdf"
             appendix = Canvas(str(first), pagesize=(200,300), invariant=True)
@@ -145,6 +152,13 @@ def main() -> None:
         if capture:
             shutil.copyfile(work / "editor.png", capture)
         if benchmark:
+            return
+        if office_run:
+            assert first.read_bytes() == office_source
+            assert "Added measurement" in (work/"Review-copy.md").read_text()
+            assert "Added measurement" in (work/"Review.html").read_text()
+            with ZipFile(work/"Review.epub") as book:
+                assert b"Added measurement" in book.read("EPUB/document.xhtml")
             return
         if slide_run:
             from pptx import Presentation

@@ -38,10 +38,10 @@ Status: B = baseline implemented, partial or limited as described; P = planned; 
 | CV-02 | PDF → Word | B | Semantic headings, paragraphs, merged tables, source images and Office Math. Fixed-layout sections preserve source dimensions. Custom paper sizes can round in external renderers. [Evidence](evidence/milestone-0.13.md) |
 | CV-03 | PDF → Excel | B | Baseline page sheets and a structured workbook with physical merges, continuation and source mapping. Optional US/German typing preserves raw strings in a cell map and adds source-table crops. [Structures](evidence/milestone-0.11.md) · [Typed values](evidence/milestone-0.14.md) |
 | CV-04 | PDF → PowerPoint | B | Editable horizontal text, rectangular fills/outlines and straight connectors on supported pages. Complex pages use a labeled page image. [Evidence](evidence/milestone-0.15.md) |
-| CV-05 | PDF → HTML/EPUB/JSON/CSV | P | JSON included in MD package only |
+| CV-05 | PDF → HTML/EPUB/JSON/CSV | B | Extract a Markdown draft in the browser and publish HTML or EPUB. Pictures are labeled references. JSON is included in the Markdown package. CSV remains open. |
 | CV-06 | Markdown → PDF | B | basic heading/text PDF or browser print; no math/assets |
-| CV-07 | Markdown → DOCX/PPTX/XLSX/HTML/EPUB | P | explicit target semantics and adapter |
-| CV-08 | Office → PDF and Markdown | P | safe Office/LibreOffice/MarkItDown adapters |
+| CV-07 | Markdown → DOCX/PPTX/XLSX/HTML/EPUB | B | Standalone HTML and EPUB 3 from the current draft. Markdown to Office remains open. [Publishing evidence](evidence/milestone-0.16.md) |
+| CV-08 | Office → PDF and Markdown | B | Local DOCX body, XLSX cell and PPTX slide/notes text imports create Markdown drafts in both editors. Office page rendering to PDF remains open. [Import evidence](evidence/milestone-0.16.md) |
 | CV-09 | Legacy Office/ODF/RTF/TXT | R | format and engine support validation |
 | CV-10 | Extract original images/vector figures | B | Visible raster and caption-associated vector groups, safe PNG crops and eligible original JPEGs in the Markdown package. Complex segmentation and broader corpus qualification remain open. [Evidence](evidence/milestone-0.9.md) |
 | CV-11 | Advanced tables/equations/reading order | B | Optional native single/two-column projection tested against Word and OpenOffice source order. Native ruled cell spans and conservative adjacent-page continuation are available. Native equality, script and simple fraction candidates export to LaTeX and OMML with source crops. Broader mathematical notation and borderless tables remain open. [Formula evidence](evidence/milestone-0.12.md) [Evidence](evidence/milestone-0.8.md) |

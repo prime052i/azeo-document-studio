@@ -83,7 +83,13 @@ def run(arguments: list[str]) -> None:
         Path(destination).write_bytes(result)
         return
     destination, page_number = options
-    if operation == "inspect":
+    if operation in {"import-docx", "import-xlsx", "import-pptx"}:
+        from azeo_document_studio.office_import import import_office
+        output = import_office(data, operation.removeprefix("import-")).text.encode("utf-8")
+    elif operation in {"publish-html", "publish-epub"}:
+        from azeo_document_studio.markdown_publish import publish_markdown
+        output = publish_markdown(data.decode("utf-8"), operation.removeprefix("publish-"))
+    elif operation == "inspect":
         output = str(len(inspect(data).pages)).encode("ascii")
     elif operation == "inspect-info":
         output = json.dumps({"pages": len(inspect(data).pages), "layout": layout_available(),

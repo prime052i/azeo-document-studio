@@ -85,6 +85,24 @@ def edited_copy(id: str, request: PdfEditRequest) -> Response:
 
 class MarkdownInput(BaseModel):
     text:str
+
+@app.post('/api/office/import', dependencies=[Depends(auth)])
+def office_import(file: UploadFile = File(...)):
+    from .office_import import import_office
+    extension = Path(file.filename or "").suffix.lower().lstrip(".")
+    return import_office(file.file.read(32 * 1024 * 1024 + 1), extension)
+
+
+@app.post('/api/markdown/publish/{fmt}', dependencies=[Depends(auth)])
+def publish(fmt: str, body: MarkdownInput) -> Response:
+    from .markdown_publish import publish_markdown
+    result = publish_markdown(body.text, fmt)
+    media = "text/html" if fmt == "html" else "application/epub+zip"
+    return Response(result, media_type=media, headers={
+        "Content-Disposition": f'attachment; filename="document.{fmt}"',
+        "X-Content-Type-Options": "nosniff",
+    })
+
 @app.post('/api/markdown/preview',dependencies=[Depends(auth)])
 def preview(body:MarkdownInput):
     if len(body.text)>200_000:raise ValueError('Markdown too large')

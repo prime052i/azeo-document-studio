@@ -12,6 +12,7 @@ import "./style.css";
 function Workspace() {
   const [tabs, setTabs] = useState<Tab[]>([]);
   const [activeId, activate] = useState("");
+  const [publication, setPublication] = useState<"html" | "epub">("html");
   const [pdfExport,setPdfExport] = useState<ExportProfile>("markdown");
   const [layoutExport, setLayoutExport] = useState(false);
   const [actions, setActions] = useState<Action[]>([]);
@@ -44,9 +45,10 @@ function Workspace() {
     }
   }, [activeId, tabs]);
   function add(opened: Opened) {
-    const tab: Tab = { ...opened, draft: opened.text ?? "", page: 0, zoom: "fit", editorMode:"source", history:new MarkdownHistory(), assetRevision:0, revision:0, pdfDirty:false, canUndoPdf:false, canRedoPdf:false, editingPdf:false };
+    const imported = opened.kind === "markdown" && /\.(docx|xlsx|pptx)$/i.test(opened.name);
+    const tab: Tab = { ...opened, text: imported ? null : opened.text, draft: opened.text ?? "", page: 0, zoom: "fit", editorMode:"source", history:new MarkdownHistory(), assetRevision:0, revision:0, pdfDirty:false, canUndoPdf:false, canRedoPdf:false, editingPdf:false };
     setTabs(current => [...current, tab]); focusTab(tab.id);
-    setStatus("Opened " + tab.name);
+    setStatus(imported ? "Imported " + tab.name + " as Markdown" : "Opened " + tab.name);
   }
   function reportFailure(failure: unknown, label: string) {
     if (String(failure) === "Document operation cancelled.") setStatus("Operation cancelled");
@@ -130,11 +132,11 @@ function Workspace() {
         setStatus("Closed " + target.name);
       } else if (target && (id === "save" || id === "export")) {
         setStatus(id === "save" ? "Saving Markdown…" : "Exporting Markdown package…");
-        const profile = target.kind === "pdf" && target.export_profiles.includes(pdfExport) ? pdfExport : "markdown";
+        const profile = id === "export" && target.kind === "markdown" ? publication : target.kind === "pdf" && target.export_profiles.includes(pdfExport) ? pdfExport : "markdown";
         if (profile !== "markdown") setStatus("Exporting document…");
         const saved = await desktop.save(target.id, target.kind === "markdown" ? target.draft : null, setJobId, target.kind === "pdf" && target.layout && layoutExport && profile === "markdown", profile);
         if (!saved) { setStatus("Save cancelled"); return; }
-        if (target.kind === "markdown") change(target.id, { name: saved, text: target.draft, assetRevision:target.assetRevision+1 });
+        if (target.kind === "markdown" && id === "save") change(target.id, { name: saved, text: target.draft, assetRevision:target.assetRevision+1 });
         setStatus("Saved " + saved);
       }
     } catch (err) { reportFailure(err, "Operation failed"); }
@@ -181,6 +183,9 @@ function Workspace() {
         </select></label>}
         {active.kind === "pdf" && (!active.export_profiles.includes(pdfExport) || pdfExport === "markdown") && active.layout && <label><input type="checkbox" disabled={busy}
           checked={layoutExport} onChange={e => setLayoutExport(e.target.checked)}/> Include reading order</label>}
+        {active.kind === "markdown" && <><label>Publication format <select value={publication} disabled={busy}
+          onChange={event => setPublication(event.target.value as "html" | "epub")}><option value="html">HTML</option><option value="epub">EPUB</option></select></label>
+          <button disabled={busy} onClick={() => dispatch.current("export")}>Export Markdown…</button></>}
         <button disabled={busy} onClick={() => dispatch.current(active.kind === "pdf" ? "export" : "save")}>
           {name(active.kind === "pdf" ? "export" : "save")}</button>
       </div>}
@@ -214,7 +219,7 @@ function Workspace() {
       </section>
     </> : <section className="empty">
       <div className="empty-sheet" aria-hidden="true"><i/><i/><i/></div>
-      <h1>Open a document</h1><p>Choose a local PDF or Markdown file.</p>{openButton}
+      <h1>Open a document</h1><p>Choose a local PDF, Markdown, Word, Excel or PowerPoint file.</p>{openButton}
     </section>}
     {error && <div className="error" role="alert">{error}</div>}
     <footer><span role="status">{status}</span>{jobId !== null && <button onClick={() => void cancelJob(jobId)}>Cancel operation</button>}{active && <span>{dirty(active) ? "Unsaved changes" : active.kind === "pdf" ? "PDF document" : "Markdown document"}</span>}</footer>

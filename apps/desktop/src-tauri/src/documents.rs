@@ -34,12 +34,16 @@ pub enum ExportProfile {
     ExcelUs,
     ExcelDe,
     Powerpoint,
+    Html,
+    Epub,
 }
 
 impl ExportProfile {
     pub fn format(self) -> (&'static str, &'static str) {
         match self {
             Self::Markdown => ("Markdown package", "zip"),
+            Self::Html => ("HTML document", "html"),
+            Self::Epub => ("EPUB book", "epub"),
             Self::Powerpoint => ("PowerPoint presentation", "pptx"),
             Self::ExcelUs | Self::ExcelDe => ("Excel workbook", "xlsx"),
             Self::WordSemantic | Self::WordFixed => ("Word document", "docx"),
@@ -217,10 +221,12 @@ impl Documents {
 
 pub fn snapshot(path: &Path, job: &Job) -> Result<(Document, Option<String>), String> {
     let name = display_name(path)?;
-    let kind = match extension(path).as_str() {
+    let ext = extension(path);
+    let office = matches!(ext.as_str(), "docx" | "xlsx" | "pptx");
+    let kind = match ext.as_str() {
         "pdf" => Kind::Pdf,
-        "md" | "markdown" => Kind::Markdown,
-        _ => return Err("Choose a PDF or a UTF-8 Markdown document.".into()),
+        "md" | "markdown" | "docx" | "xlsx" | "pptx" => Kind::Markdown,
+        _ => return Err("Choose a PDF, Markdown, DOCX, XLSX or PPTX document.".into()),
     };
     let origin = path
         .canonicalize()
@@ -228,20 +234,22 @@ pub fn snapshot(path: &Path, job: &Job) -> Result<(Document, Option<String>), St
     let info = origin
         .metadata()
         .map_err(|_| "Cannot inspect the selected file.")?;
-    let limit = if kind == Kind::Pdf {
+    let limit = if office {
+        32 * 1024 * 1024
+    } else if kind == Kind::Pdf {
         MAX_PDF
     } else {
         MAX_MARKDOWN as u64
     };
     if !info.is_file() || info.len() > limit {
         return Err(
-            "Choose a regular file within the size limit (50 MiB PDF, 2 MiB Markdown).".into(),
+            "Choose a regular file within the size limit (50 MiB PDF, 32 MiB Office, 2 MiB Markdown).".into(),
         );
     }
     let folder = private_dir("azeo-tab-").map_err(|_| "Cannot create a local session.")?;
     let mut doc = Document {
         name,
-        protected_inputs: if kind == Kind::Pdf {
+        protected_inputs: if kind == Kind::Pdf || office {
             Arc::new(BTreeSet::from([origin.clone()]))
         } else {
             Arc::default()
@@ -260,7 +268,23 @@ pub fn snapshot(path: &Path, job: &Job) -> Result<(Document, Option<String>), St
     };
     let file = File::open(&doc.origin).map_err(|_| "Cannot open the selected file.")?;
     let mut bounded = file.take(limit + 1);
-    let text = if kind == Kind::Markdown {
+    let text = if office {
+        let mut source = NamedTempFile::new_in(doc.folder.path())
+            .map_err(|_| "Cannot allocate Office snapshot.")?;
+        let copied = io::copy(&mut bounded, source.as_file_mut())
+            .map_err(|_| "Cannot copy Office input.")?;
+        if copied > limit {
+            return Err("Office input exceeds 32 MiB.".into());
+        }
+        let bytes = doc.process_source(
+            source.path(),
+            &format!("import-{ext}"),
+            &[OsString::from("0")],
+            MAX_MARKDOWN as u64,
+            job,
+        )?;
+        Some(String::from_utf8(bytes).map_err(|_| "Invalid imported Markdown.")?)
+    } else if kind == Kind::Markdown {
         doc.asset_root = crate::markdown_assets::root(&doc.origin);
         let mut bytes = Vec::new();
         bounded
@@ -302,6 +326,9 @@ pub fn snapshot(path: &Path, job: &Job) -> Result<(Document, Option<String>), St
         doc.export_profiles = info.export_profiles;
         None
     };
+    if kind == Kind::Markdown {
+        doc.export_profiles = vec![ExportProfile::Html, ExportProfile::Epub];
+    }
     Ok((doc, text))
 }
 
@@ -326,10 +353,20 @@ impl Document {
         if self.kind != Kind::Pdf {
             return Err("This command needs a PDF.".into());
         }
+        self.process_source(&self.source(), operation, args, limit, job)
+    }
+
+    fn process_source(
+        &self,
+        source: &Path,
+        operation: &str,
+        args: &[OsString],
+        limit: u64,
+        job: &Job,
+    ) -> Result<Vec<u8>, String> {
         let output = NamedTempFile::new_in(self.folder.path())
             .map_err(|_| "Cannot allocate a local output.")?;
-        let source = self.source();
-        let mut grants = Grants::read(&source);
+        let mut grants = Grants::read(source);
         grants.output = Some(output.path());
         if operation == "edit" {
             grants.request = args.first().map(Path::new);
@@ -352,6 +389,12 @@ impl Document {
                 Some(4) => "Forms and signed PDFs are read-only in the page editor.",
                 Some(6) => "OCR found no additional text.",
                 Some(5) => "This edit cannot preserve all catalog or navigation features.",
+                _ if operation.starts_with("import-") => {
+                    "Office import failed. Check the file format, active content and size limits."
+                }
+                _ if operation.starts_with("publish-") => {
+                    "Publishing failed. Check the Markdown text and size limits."
+                }
                 _ => "PDF processing failed. Check the document and its size limits.",
             }
             .into());
@@ -369,6 +412,31 @@ impl Document {
     }
     fn source(&self) -> PathBuf {
         self.folder.path().join("source.pdf")
+    }
+
+    pub fn publish(
+        &self,
+        draft: &str,
+        profile: ExportProfile,
+        job: &Job,
+    ) -> Result<Vec<u8>, String> {
+        let operation = match profile {
+            ExportProfile::Html => "publish-html",
+            ExportProfile::Epub => "publish-epub",
+            _ => return Err("Choose HTML or EPUB.".into()),
+        };
+        let mut source = NamedTempFile::new_in(self.folder.path())
+            .map_err(|_| "Cannot allocate draft snapshot.")?;
+        source
+            .write_all(draft.as_bytes())
+            .map_err(|_| "Cannot store draft for publication.")?;
+        self.process_source(
+            source.path(),
+            operation,
+            &[OsString::from("0")],
+            16 * 1024 * 1024,
+            job,
+        )
     }
 
     pub fn archived(&self) -> Arc<Document> {
@@ -440,6 +508,9 @@ impl Document {
         let operation = match profile {
             ExportProfile::Markdown if layout => "export-layout",
             ExportProfile::Markdown => "export",
+            ExportProfile::Html | ExportProfile::Epub => {
+                return Err("Open a Markdown draft to publish.".into())
+            }
             ExportProfile::WordFixed => "word-fixed",
             ExportProfile::Powerpoint => "powerpoint",
             ExportProfile::ExcelUs => "excel-us",

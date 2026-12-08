@@ -5,7 +5,7 @@ import type { MarkdownHistory } from "./markdownModel";
 
 export type ActionId = "open" | "save" | "export" | "close" | "previousTab" | "nextTab";
 export type Action = { id: ActionId; label: string; shortcut: string };
-export type ExportProfile = "markdown" | "word-fixed" | "word-semantic" | "excel-us" | "excel-de" | "powerpoint";
+export type ExportProfile = "markdown" | "word-fixed" | "word-semantic" | "excel-us" | "excel-de" | "powerpoint" | "html" | "epub";
 export type Opened = { id: string; name: string; kind: "pdf" | "markdown"; pages: number; layout: boolean; ocr_languages: string[]; export_profiles: ExportProfile[]; text: string | null };
 export type Tab = Opened & PdfState & { editingPdf:boolean; draft: string; page: number; zoom: string; editorMode: "source" | "split" | "visual"; history: MarkdownHistory; assetRevision: number };
 
@@ -47,6 +47,7 @@ export function available(tabs: Tab[], active: Tab | undefined, busy: boolean): 
   if (busy) return [];
   const ids: ActionId[] = tabs.length < 8 ? ["open"] : [];
   if (active) ids.push("close", active.kind === "pdf" ? "export" : "save");
+  if (active?.kind === "markdown") ids.push("export");
   if (active?.kind === "pdf" && active.pdfDirty) ids.push("save");
   if (tabs.length > 1) ids.push("previousTab", "nextTab");
   return ids;
