@@ -86,3 +86,20 @@ def test_edit_protocol_reopens_private_copy_and_refuses_forms(tmp_path):
     with pytest.raises(ValueError,match="read-only"):
         run_worker(["1","edit",str(forms),str(output),str(request)])
     assert output.read_bytes() == before
+
+
+def test_rejected_inputs_have_distinct_content_free_statuses(tmp_path):
+    from pypdf import PdfWriter
+    from azeo_document_studio.native_pdf import PdfInputError
+
+    writer = PdfWriter()
+    for _ in range(101):
+        writer.add_blank_page(100, 100)
+    buf = BytesIO()
+    writer.write(buf)
+    source = tmp_path / "source.pdf"
+    for content, status in [(b"not a PDF", 9), (b"%PDF-1.7\n", 11), (buf.getvalue(), 10)]:
+        source.write_bytes(content)
+        with pytest.raises(PdfInputError) as error:
+            run_worker(["1", "inspect-info", str(source), str(tmp_path / "output"), "0"])
+        assert error.value.status == status

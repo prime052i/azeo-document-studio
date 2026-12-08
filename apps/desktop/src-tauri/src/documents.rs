@@ -448,7 +448,12 @@ impl Document {
         let status = child.wait(|| job.check())?;
         if !status.success() {
             return Err(match status.code() {
-                Some(3) => "Encrypted PDFs are unsupported.",
+                Some(3) => "This PDF is password-protected. Open a decrypted copy in Studio.",
+                Some(8) => "The PDF exceeds the 50 MiB input limit.",
+                Some(9) => "The selected file has no PDF header. Check that the download contains a PDF.",
+                Some(10) => "This operation supports PDFs containing 1–100 pages.",
+                Some(11) => "The PDF page tree could not be read. Check that the file downloaded completely.",
+                Some(12) => "PDFium could not read this PDF for the requested operation.",
                 Some(4) => "Forms and signed PDFs are read-only in the page editor.",
                 Some(7) => "Object edit unavailable. Check the selected occurrence, text and box dimensions.",
                 Some(6) => "OCR found no additional text.",
@@ -464,7 +469,7 @@ impl Document {
                 _ if operation.starts_with("publish-") => {
                     "Publishing failed. Check the Markdown text and size limits."
                 }
-                _ => "PDF processing failed. Check the document and its size limits.",
+                _ => return Err(format!("The PDF worker could not complete {operation} ({}).", status)) ,
             }
             .into());
         }

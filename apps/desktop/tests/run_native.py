@@ -21,7 +21,8 @@ def main() -> None:
     with tempfile.TemporaryDirectory(prefix="azeo-native-smoke-") as folder:
         work = Path(folder)
         pdf = work / "Calibration.pdf"
-        notes = work / "Review.md"
+        diagnostic = "--bad-pdf" in sys.argv[2:]
+        notes = work / ("Diagnostic fixture.md" if diagnostic else "Review.md")
         original = ("# Review\r\n\r\nCheck the **native** table on page two.\r\n\r\n"
                     "| Phase | Value |\r\n| --- | --- |\r\n| Estimate | 2 |\r\n\r\n"
                     "$x^2$ and ![Plot](plot.png)\r\n\r\n"
@@ -187,7 +188,12 @@ def main() -> None:
         if capture:
             env["AZEO_SMOKE_CAPTURE_EDITOR"] = "1"
         binary = Path(sys.argv[1]).resolve()
-        result = subprocess.run([str(binary), str(first), str(pdf)], cwd=work,
+        paths = [str(first), str(pdf)]
+        if diagnostic:
+            truncated = work / "Incomplete.pdf"
+            truncated.write_bytes(b"%PDF-1.7\n")
+            paths.append(str(truncated))
+        result = subprocess.run([str(binary), *paths], cwd=work,
                                 env=env,
                                 capture_output=True, text=True, timeout=160)
         # GUI subsystem builds on Windows may have no attached stdout. This marker
@@ -204,6 +210,9 @@ def main() -> None:
         assert not leftovers, f"Native shutdown left {len(leftovers)} document or worker directories"
         if capture:
             shutil.copyfile(work / "editor.png", capture)
+        if diagnostic:
+            assert pdf.read_bytes() == pdf_source
+            return
         if advanced:
             from azeo_document_studio.pdf_layers import catalog_info
             saved = (work / "Calibration-edited.pdf").read_bytes()

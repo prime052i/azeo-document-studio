@@ -21,17 +21,26 @@ MAX_GLYPHS = 500_000
 MAX_TABLE_CELLS = 100_000
 
 
+class PdfInputError(ValueError):
+    """An input rejection with a stable, content-free worker status."""
+    def __init__(self, status: int, message: str):
+        super().__init__(message)
+        self.status = status
+
+
 def inspect(data: bytes) -> PdfReader:
-    if len(data) > MAX_BYTES or not data.startswith(b"%PDF-"):
-        raise ValueError("Expected a PDF of at most 50 MiB")
+    if len(data) > MAX_BYTES:
+        raise PdfInputError(8, "This PDF exceeds the 50 MiB input limit")
+    if not data.startswith(b"%PDF-"):
+        raise PdfInputError(9, "The selected file has no PDF header")
     try:
         reader = PdfReader(BytesIO(data), strict=False)
         if reader.is_encrypted:
-            raise ValueError("Encrypted PDFs are not supported in this release")
+            raise PdfInputError(3, "Encrypted PDFs are not supported in this release")
         if not 1 <= len(reader.pages) <= MAX_PAGES:
-            raise ValueError("PDF must have 1–100 pages in this baseline")
-    except PdfReadError as exc:
-        raise ValueError("Could not read the PDF page tree") from exc
+            raise PdfInputError(10, "This operation supports PDFs containing 1–100 pages")
+    except (PdfReadError, KeyError, RecursionError) as exc:
+        raise PdfInputError(11, "Could not read the PDF page tree") from exc
     return reader
 
 

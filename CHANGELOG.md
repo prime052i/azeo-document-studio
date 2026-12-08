@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Desktop PDF errors now identify common input problems and distinguish a rejected operation from an unexpected worker exit.
+
 - Added bounded text reflow, isolated rectangle editing, default PDF layer visibility and read-only XFA identification. [Editing evidence](docs/evidence/milestone-0.26.md)
 
 - Added a macOS virtual PDF printer with a private per-user capture inbox. [Spooler evidence](docs/evidence/milestone-0.25.md)

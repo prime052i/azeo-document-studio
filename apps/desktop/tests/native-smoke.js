@@ -17,6 +17,11 @@
     const tabs = [...document.querySelectorAll("[role=tab]")];
     const pdf = tabs.find(t => t.textContent.includes("PDF"));
     const md = tabs.find(t => t.textContent.includes("MD"));
+    if (md?.textContent.includes("Diagnostic fixture.md")) {
+      await until(()=>$("[role=alert]")?.textContent.includes("The PDF page tree could not be read"),"specific input error");
+      expect($(".paper").naturalWidth > 0,"valid PDF remains open");
+      await invoke("smoke_result",{passed:true,detail:"Truncated input reported with a specific reason; valid PDF remains open"});return;
+    }
     const original = tabs.find(t => t.textContent.includes("Compare original.pdf"));
     if (original) {
       original.click();

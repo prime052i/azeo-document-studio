@@ -10,7 +10,7 @@ import pypdfium2 as pdfium
 
 from azeo_document_studio.docling_layout import available as layout_available
 from azeo_document_studio.markdown_package import write_package
-from azeo_document_studio.native_pdf import MAX_BYTES, extract_document, inspect
+from azeo_document_studio.native_pdf import MAX_BYTES, PdfInputError, extract_document, inspect
 from azeo_document_studio.ocr_models import available_languages
 from azeo_document_studio.pdf_edit import Recognize, ReadOnlyPdf, UnsupportedCatalog, apply_edit, parse_edit
 from azeo_document_studio.pdf_objects import ObjectEditError
@@ -63,7 +63,7 @@ def run(arguments: list[str]) -> None:
     with Path(source).open("rb") as stream:
         data = stream.read(MAX_BYTES + 1)
     if len(data) > MAX_BYTES:
-        raise ValueError("PDF exceeds 50 MiB")
+        raise PdfInputError(8, "This PDF exceeds the 50 MiB input limit")
     if operation == "viewer" and not options:
         with closing(pdfium.PdfDocument(data)) as doc:
             enable_form_appearances(doc)
@@ -184,7 +184,9 @@ if __name__ == "__main__":
         sys.exit(4)
     except UnsupportedCatalog:
         sys.exit(5)
-    except ValueError as error:
-        if str(error) == "Encrypted PDFs are not supported in this release":
-            sys.exit(3)
+    except PdfInputError as error:
+        sys.exit(error.status)
+    except pdfium.PdfiumError:
+        sys.exit(12)
+    except ValueError:
         sys.exit(2)
