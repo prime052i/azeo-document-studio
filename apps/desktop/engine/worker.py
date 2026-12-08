@@ -85,7 +85,19 @@ def run(arguments: list[str]) -> None:
         Path(destination).write_bytes(result)
         return
     destination, page_number = options
-    if operation in {"print-pdf", "print-markdown"}:
+    if operation == "privacy-copy":
+        from azeo_document_studio.pdf_privacy import Redaction, encrypt_copy, redacted_copy
+        payload=sys.stdin.buffer.read(48*1024+1)
+        if len(payload)>48*1024:
+            raise ValueError("Privacy request exceeds its limit")
+        spec=json.loads(payload)
+        if spec["kind"]=="redact":
+            output=redacted_copy(data,[Redaction(r["page"],tuple(r["rect"])) for r in spec["regions"]])
+        elif spec["kind"]=="encrypt":
+            output=encrypt_copy(data,spec["user_password"],spec["owner_password"],spec["allow_print"],spec["allow_copy"])
+        else:
+            raise ValueError("Unknown privacy action")
+    elif operation in {"print-pdf", "print-markdown"}:
         from azeo_document_studio.print_layout import PrintSettings, print_sheets
         if len(page_number) > 1024:
             raise ValueError("Print request exceeds its limit")

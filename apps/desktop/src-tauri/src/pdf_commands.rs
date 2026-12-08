@@ -100,3 +100,108 @@ pub async fn save_pdf_copy(
     .map_err(|_| "PDF save interrupted.")??;
     Ok(Some(Saved { name, state }))
 }
+
+#[derive(serde::Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct RedactionRegion {
+    page: usize,
+    rect: [f64; 4],
+}
+
+#[derive(serde::Deserialize, Serialize)]
+#[serde(tag = "kind", rename_all = "lowercase", deny_unknown_fields)]
+pub enum PrivacyAction {
+    Encrypt {
+        user_password: String,
+        owner_password: String,
+        allow_print: bool,
+        allow_copy: bool,
+    },
+    Redact {
+        regions: Vec<RedactionRegion>,
+    },
+}
+
+#[tauri::command]
+pub async fn privacy_copy(
+    window: WebviewWindow,
+    sessions: State<'_, Sessions>,
+    id: String,
+    revision: u64,
+    action: PrivacyAction,
+    on_job: Option<tauri::ipc::JavaScriptChannelId>,
+) -> Result<Option<String>, String> {
+    let doc = sessions
+        .lock()
+        .map_err(|_| "Session unavailable.")?
+        .pdf(&id, revision)?;
+    let suffix = match &action {
+        PrivacyAction::Encrypt {
+            user_password,
+            owner_password,
+            ..
+        } => {
+            if user_password == owner_password
+                || [user_password, owner_password].iter().any(|p| {
+                    p.is_empty() || p.len() > 127 || !p.bytes().all(|v| (32..=126).contains(&v))
+                })
+            {
+                return Err(
+                    "Choose distinct passwords of 1–127 printable ASCII characters.".into(),
+                );
+            }
+            "protected"
+        }
+        PrivacyAction::Redact { regions } if !regions.is_empty() && regions.len() <= 256 => {
+            "redacted"
+        }
+        _ => return Err("Choose 1–256 regions.".into()),
+    };
+    let name = Path::new(&doc.name)
+        .file_stem()
+        .unwrap_or_default()
+        .to_string_lossy();
+    let panel = AsyncFileDialog::new()
+        .set_parent(&window)
+        .set_title("Save separate PDF copy")
+        .set_directory(doc.origin.parent().ok_or("Missing source folder.")?)
+        .add_filter("PDF", &["pdf"])
+        .set_file_name(format!("{name}-{suffix}.pdf"));
+    let Some(path) = select_output(
+        panel,
+        &window,
+        if suffix == "redacted" {
+            "Redacted-copy.pdf"
+        } else {
+            "Privacy-copy.pdf"
+        },
+    )
+    .await
+    else {
+        return Ok(None);
+    };
+    if !path
+        .extension()
+        .is_some_and(|ext| ext.eq_ignore_ascii_case("pdf"))
+    {
+        return Err("Choose a .pdf filename.".into());
+    }
+    let confirmed = OutputState::inspect(&path)?;
+    let saved = display_name(&path)?;
+    let app = window.app_handle().clone();
+    let mut job = window.state::<Jobs>().submit_window(&window, on_job)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        job.start()?;
+        let request = serde_json::to_vec(&action).map_err(|_| "Invalid privacy action.")?;
+        let bytes = doc.privacy_copy(&request, &job)?;
+        let store = app.state::<Sessions>();
+        let docs = store.lock().map_err(|_| "Session unavailable.")?;
+        docs.pdf(&id, revision)?;
+        docs.check_destination(&path)?;
+        job.publish()?;
+        crate::documents::save_atomic(&path, &bytes, &confirmed)
+    })
+    .await
+    .map_err(|_| "Privacy export interrupted.")??;
+    Ok(Some(saved))
+}

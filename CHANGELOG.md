@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added image-only redacted copies and AES-256 protected exports in both shells. PDFium independently checked password handling, reader permissions and absence of a text layer on the redacted fixture. [Privacy evidence](docs/evidence/milestone-0.20.md)
+
 - Added AcroForm text filling and flattening, range-selected review marks and lossless compression to both shells. [Form and review evidence](docs/evidence/milestone-0.19.md)
 
 - Added occurrence-specific PDF text and image placement editing in both shells. Supported text uses the original font, and moving a shared image leaves other placements intact. [Object editing](docs/evidence/milestone-0.18.md)

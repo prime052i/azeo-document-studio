@@ -17,6 +17,31 @@
     const tabs = [...document.querySelectorAll("[role=tab]")];
     const pdf = tabs.find(t => t.textContent.includes("PDF"));
     const md = tabs.find(t => t.textContent.includes("MD"));
+    if (pdf?.textContent.includes("Privacy sample.pdf")) {
+      const button = label => [...document.querySelectorAll("button")].find(b => b.textContent === label);
+      button("PDF privacy…").click();
+      await until(()=>$("dialog[open] select"),"open privacy panel");
+      const select=$("dialog select");
+      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,"value").set.call(select,"encrypt");
+      select.dispatchEvent(new Event("change",{bubbles:true}));
+      await until(()=>$("dialog input[type=password]"),"open password inputs");
+      const fields=document.querySelectorAll("dialog input[type=password]");
+      fields[0].value="open-sample";fields[1].value="owner-sample";
+      await invoke("smoke_select_export");button("Save protected PDF…").click();
+      await until(()=>$("footer [role=status]").textContent==="Saved Privacy-copy.pdf","saved encrypted PDF");
+      button("PDF privacy…").click();
+      await until(()=>button("Add region") && !button("Add region").disabled,"source preview");
+      const bounds=document.querySelectorAll("dialog .region-values input");
+      for(const [i,n] of ["10","45","80","58"].entries()){
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value").set.call(bounds[i],n);
+        bounds[i].dispatchEvent(new Event("input",{bubbles:true}));
+      }
+      button("Add region").click();
+      await until(()=>!button("Save redacted PDF…").disabled,"added region");
+      await invoke("smoke_select_export");button("Save redacted PDF…").click();
+      await until(()=>$("footer [role=status]").textContent==="Saved Redacted-copy.pdf","saved redacted PDF");
+      await invoke("smoke_result",{passed:true,detail:"Native password and image-only redaction Save As"});return;
+    }
     if (pdf?.textContent.includes("Form sample.pdf")) {
       const button = label => [...document.querySelectorAll("button")].find(b => b.textContent === label);
       const change = (el,v) => {

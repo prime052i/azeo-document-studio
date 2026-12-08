@@ -8,7 +8,7 @@ from zipfile import ZipFile
 from playwright.sync_api import expect, sync_playwright
 
 
-def check_export(port: int = 8765, layout: bool = False, ocr: bool = False, tables: bool = False, equations: bool = False, word: bool = False, excel: bool = False, slides: bool = False, office: bool = False, printing: bool = False, objects: bool = False, forms: bool = False) -> None:
+def check_export(port: int = 8765, layout: bool = False, ocr: bool = False, tables: bool = False, equations: bool = False, word: bool = False, excel: bool = False, slides: bool = False, office: bool = False, printing: bool = False, objects: bool = False, forms: bool = False, privacy: bool = False) -> None:
     url = f"http://127.0.0.1:{port}"
     with ZipFile(Path(__file__).parent / "fixtures" / "native-map-0.1.zip") as old:
         pdf = old.read("source.pdf")
@@ -44,6 +44,31 @@ def check_export(port: int = 8765, layout: bool = False, ocr: bool = False, tabl
         page.get_by_role("button", name="Close PDF").click()
         expect(page.locator("#status")).to_have_text("PDF closed")
         print("Chrome", browser.version, "PASS open, render, extract, preview table, download ZIP, verify map and close")
+        if privacy:
+            from privacy_samples import privacy_sample
+            from pypdf import PdfReader
+            page.locator("#file").set_input_files({"name":"sample.pdf","mimeType":"application/pdf","buffer":privacy_sample()})
+            expect(page.locator("#status")).to_have_text("PDF opened")
+            for action in ("redact","encrypt"):
+                page.locator("#privacy").click()
+                page.locator("#privacyop").select_option(action)
+                if action=="redact":
+                    for i,value in enumerate(("10","45","80","58")):
+                        page.locator("#privbounds input").nth(i).fill(value)
+                    page.locator("#addredact").click()
+                else:
+                    page.locator("#userpass").fill("open-sample")
+                    page.locator("#ownerpass").fill("owner-sample")
+                with page.expect_download() as event:
+                    page.locator("#privsave").click()
+                target=Path(tmp)/(action+".pdf");event.value.save_as(target)
+                book=PdfReader(target)
+                if action=="redact":
+                    assert not book.attachments and not book.pages[0].extract_text().strip()
+                    assert book.pages[0].images[0].image.getpixel((200,385))==(0,0,0)
+                else:
+                    assert book.is_encrypted and book.decrypt("open-sample")==1
+            print("Chrome previewed a redaction region and downloaded redacted and protected copies")
         if forms:
             from form_samples import form_pages
             from pypdf import PdfReader
@@ -210,4 +235,4 @@ def check_export(port: int = 8765, layout: bool = False, ocr: bool = False, tabl
 
 
 if __name__ == "__main__":
-    check_export(int(sys.argv[1]) if len(sys.argv) > 1 else 8765, "--layout" in sys.argv[2:], "--ocr" in sys.argv[2:], "--tables" in sys.argv[2:], "--equations" in sys.argv[2:], "--word" in sys.argv[2:], "--excel" in sys.argv[2:], "--slides" in sys.argv[2:], "--office" in sys.argv[2:], "--print" in sys.argv[2:], "--objects" in sys.argv[2:], "--forms" in sys.argv[2:])
+    check_export(int(sys.argv[1]) if len(sys.argv) > 1 else 8765, "--layout" in sys.argv[2:], "--ocr" in sys.argv[2:], "--tables" in sys.argv[2:], "--equations" in sys.argv[2:], "--word" in sys.argv[2:], "--excel" in sys.argv[2:], "--slides" in sys.argv[2:], "--office" in sys.argv[2:], "--print" in sys.argv[2:], "--objects" in sys.argv[2:], "--forms" in sys.argv[2:], "--privacy" in sys.argv[2:])

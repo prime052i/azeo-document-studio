@@ -6,6 +6,7 @@ import type { PdfOperation } from "./pdfEdits";
 import { MarkdownHistory } from "./markdownModel";
 import { MarkdownEditor } from "./MarkdownEditor";
 import { ViewerData } from "./viewerData";
+import { PrivacyPanel, type PrivacyAction } from "./PrivacyPanel";
 import { PrintPanel, type PrintSettings, type PrintDestination } from "./PrintPanel";
 import { PdfView } from "./PdfView";
 import "./style.css";
@@ -13,6 +14,7 @@ import "./style.css";
 function Workspace() {
   const [tabs, setTabs] = useState<Tab[]>([]);
   const [activeId, activate] = useState("");
+  const [privacyOpen,setPrivacyOpen]=useState(false);
   const [printOpen, setPrintOpen] = useState(false);
   const [publication, setPublication] = useState<"html" | "epub">("html");
   const [pdfExport,setPdfExport] = useState<ExportProfile>("markdown");
@@ -66,6 +68,12 @@ function Workspace() {
     locked.current = false; setBusy(false);
     if (quitPending.current) { quitPending.current = false; setTimeout(() => dispatch.current("quit"), 0); }
     else if (hasPending.current) { hasPending.current = false; setTimeout(() => dispatch.current("pending"), 0); }
+  }
+  async function savePrivacy(action:PrivacyAction) {
+    if(!active || locked.current)return;
+    locked.current=true;setBusy(true);setPrivacyOpen(false);setError("");setStatus("Preparing PDF copy…");
+    try {const saved=await desktop.privacy(active,action,setJobId);setStatus(saved?"Saved "+saved:"Save cancelled");}
+    catch(failure){reportFailure(failure,"Privacy export failed");} finally {unlock();}
   }
   async function preparePrint(settings: PrintSettings, destination: PrintDestination) {
     if (!active || locked.current) return;
@@ -180,6 +188,7 @@ function Workspace() {
     <header>
       <div className="brand"><span className="brand-mark" aria-hidden="true">A</span><span>Azeo <strong>Document Studio</strong></span></div>
       {active && <div className="tools">{openButton}
+        {active.kind==="pdf" && <button disabled={busy} onClick={()=>setPrivacyOpen(true)}>PDF privacy…</button>}
         <button disabled={busy} onClick={() => setPrintOpen(true)}>Print setup…</button>
         {active.pdfDirty && !active.editingPdf && <button disabled={busy} onClick={() => dispatch.current("save")}>Save edited PDF as…</button>}
         {active.kind === "pdf" && active.export_profiles.length>0 && <label>Export format <select disabled={busy}
@@ -232,6 +241,7 @@ function Workspace() {
       <h1>Open a document</h1><p>Choose a local PDF, Markdown, Word, Excel or PowerPoint file.</p>{openButton}
     </section>}
     {error && <div className="error" role="alert">{error}</div>}
+    {privacyOpen && active && <PrivacyPanel tab={active} close={()=>setPrivacyOpen(false)} save={savePrivacy}/>}
     {printOpen && active && <PrintPanel busy={busy} onClose={() => setPrintOpen(false)} onPrepare={preparePrint} />}
     <footer><span role="status">{status}</span>{jobId !== null && <button onClick={() => void cancelJob(jobId)}>Cancel operation</button>}{active && <span>{dirty(active) ? "Unsaved changes" : active.kind === "pdf" ? "PDF document" : "Markdown document"}</span>}</footer>
   </main>;

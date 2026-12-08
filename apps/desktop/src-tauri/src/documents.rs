@@ -364,6 +364,32 @@ impl Document {
         limit: u64,
         job: &Job,
     ) -> Result<Vec<u8>, String> {
+        self.process_input(source, operation, args, limit, job, None)
+    }
+
+    pub(crate) fn privacy_copy(&self, payload: &[u8], job: &Job) -> Result<Vec<u8>, String> {
+        if self.kind != Kind::Pdf || payload.len() > 48 * 1024 {
+            return Err("Invalid privacy request.".into());
+        }
+        self.process_input(
+            &self.source(),
+            "privacy-copy",
+            &[OsString::from("0")],
+            96 * 1024 * 1024,
+            job,
+            Some(payload),
+        )
+    }
+
+    fn process_input(
+        &self,
+        source: &Path,
+        operation: &str,
+        args: &[OsString],
+        limit: u64,
+        job: &Job,
+        input: Option<&[u8]>,
+    ) -> Result<Vec<u8>, String> {
         let output = NamedTempFile::new_in(self.folder.path())
             .map_err(|_| "Cannot allocate a local output.")?;
         let mut grants = Grants::read(source);
@@ -381,7 +407,15 @@ impl Document {
         .into_iter()
         .chain(args.iter().map(OsString::as_os_str));
         job.check()?;
-        let mut child = Worker::start(grants, argv, false)?;
+        let mut child = Worker::start(grants, argv, input.is_some())?;
+        if let Some(bytes) = input {
+            child
+                .input
+                .take()
+                .ok_or("Missing private worker channel.")?
+                .write_all(bytes)
+                .map_err(|_| "Cannot deliver private request.")?;
+        }
         let status = child.wait(|| job.check())?;
         if !status.success() {
             return Err(match status.code() {
@@ -390,6 +424,7 @@ impl Document {
                 Some(7) => "Object edit unavailable. Choose a supported occurrence and printable text that fits the original width.",
                 Some(6) => "OCR found no additional text.",
                 Some(5) => "This edit cannot preserve all catalog or navigation features.",
+                _ if operation == "privacy-copy" => "Privacy export failed. Check the selected regions, passwords, document features and limits.",
                 _ if operation.starts_with("print-") => "Print preparation failed. Check page ranges, supported fonts, interactive forms and document limits.",
                 _ if operation.starts_with("import-") => {
                     "Office import failed. Check the file format, active content and size limits."

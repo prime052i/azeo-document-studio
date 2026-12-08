@@ -1,5 +1,6 @@
 import { Channel, invoke } from "@tauri-apps/api/core";
 
+import type { PrivacyAction } from "./PrivacyPanel";
 import type { EditTool } from "./PdfEditBar";
 import type { EditableObject } from "./PdfObjectEditor";
 import type { PrintSettings, PrintDestination } from "./PrintPanel";
@@ -44,6 +45,7 @@ export const desktop = {
   savePdfCopy: (id:string, revision:number) => invoke<{name:string;state:PdfState} | null>("save_pdf_copy",{id,revision}),
   image: (id: string, relative: string) => invoke<ArrayBuffer>("markdown_image", { id, relative }),
   save: (id: string, text: string | null, notice: JobNotice, layout = false, profile: ExportProfile = "markdown") => documentJob<string | null>("save_document", { id, text, layout, profile }, notice),
+  privacy: (tab:Tab, action:PrivacyAction, notice: JobNotice) => documentJob<string|null>("privacy_copy",{id:tab.id,revision:tab.revision,action},notice),
   print: (tab: Tab, settings: PrintSettings, destination: PrintDestination, notice: JobNotice) =>
     documentJob<string | null>("print_document", {id: tab.id, request: {settings, destination, revision: tab.revision,
       draft: tab.kind === "markdown" ? tab.draft : null}}, notice),

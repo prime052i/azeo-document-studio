@@ -67,6 +67,12 @@ def main() -> None:
             writer.append_pages_from_reader(PdfReader(BytesIO(drawing.getvalue())))
             writer.add_attachment("metadata.txt", b"reference")
             writer.write(pdf)
+        privacy_run = "--privacy" in sys.argv[2:]
+        if privacy_run:
+            sys.path.insert(0,str(REPO/"tests"))
+            from privacy_samples import privacy_sample
+            pdf=work/"Privacy sample.pdf"
+            pdf.write_bytes(privacy_sample())
         form_run = "--forms" in sys.argv[2:]
         if form_run:
             sys.path.insert(0,str(REPO/"tests"))
@@ -170,6 +176,14 @@ def main() -> None:
         if capture:
             shutil.copyfile(work / "editor.png", capture)
         if benchmark:
+            return
+        if privacy_run:
+            clean=PdfReader(work/"Redacted-copy.pdf")
+            assert not clean.attachments and not clean.pages[0].extract_text().strip()
+            assert clean.pages[0].images[0].image.getpixel((200,385)) == (0,0,0)
+            book=PdfReader(work/"Privacy-copy.pdf")
+            assert book.is_encrypted and book.decrypt("open-sample")==1
+            assert "PRIVATE FIXTURE" in book.pages[0].extract_text() and pdf.read_bytes()==pdf_source
             return
         if form_run:
             copy = PdfReader(work/"Calibration-edited.pdf")

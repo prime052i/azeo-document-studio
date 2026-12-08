@@ -95,3 +95,9 @@ footer{display:flex;justify-content:space-between;align-items:center;gap:10px;mi
 
 .print-settings { display: grid; gap: .8rem; border: 0; padding: 0; }
 .print-settings label { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
+
+.privacy-preview { display: block; position: relative; width: fit-content; margin: .5rem auto; }
+.privacy-preview img { display: block; max-height: 38vh; max-width: 70vw; }
+.privacy-preview span { position: absolute; background: black; pointer-events: none; }
+dialog:has(#privacy-heading) { max-width: min(44rem, 92vw); max-height: 92vh; overflow: auto; }
+dialog:has(#privacy-heading) form { display: grid; gap: .6rem; margin: .8rem 0; }

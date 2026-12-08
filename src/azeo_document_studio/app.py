@@ -4,7 +4,7 @@ from io import BytesIO
 import secrets, logging, tempfile, uuid, os, threading
 from fastapi import FastAPI, UploadFile, File, Header, HTTPException, Depends
 from fastapi.responses import HTMLResponse, Response, JSONResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, SecretStr, Field
 from markdown_it import MarkdownIt
 from . import core
 from .pdf_edit import Merge, apply_edit, parse_edit
@@ -87,6 +87,37 @@ def edited_copy(id: str, request: PdfEditRequest) -> Response:
     result = apply_edit(data(id), edit, other)
     return Response(result, media_type='application/pdf',
                     headers={'Content-Disposition': 'attachment; filename="edited-copy.pdf"'})
+
+
+class RegionInput(BaseModel):
+    page: int
+    rect: tuple[float,float,float,float]
+
+
+class RedactRequest(BaseModel):
+    regions: list[RegionInput] = Field(min_length=1,max_length=256)
+
+
+class ProtectRequest(BaseModel):
+    user_password: SecretStr
+    owner_password: SecretStr
+    allow_print: bool = False
+    allow_copy: bool = False
+
+
+@app.post("/api/documents/{id}/redacted-copy",dependencies=[Depends(auth)])
+def redact(id: str, body: RedactRequest) -> Response:
+    from .pdf_privacy import Redaction, redacted_copy
+    output=redacted_copy(data(id),[Redaction(r.page,r.rect) for r in body.regions])
+    return Response(output,media_type="application/pdf",headers={"Cache-Control":"no-store"})
+
+
+@app.post("/api/documents/{id}/encrypted-copy",dependencies=[Depends(auth)])
+def protect(id: str, body: ProtectRequest) -> Response:
+    from .pdf_privacy import encrypt_copy
+    output=encrypt_copy(data(id),body.user_password.get_secret_value(),body.owner_password.get_secret_value(),
+                        body.allow_print,body.allow_copy)
+    return Response(output,media_type="application/pdf",headers={"Cache-Control":"no-store"})
 
 
 class FormChanges(BaseModel):

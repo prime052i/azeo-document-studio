@@ -20,8 +20,8 @@ Status: B = baseline implemented, partial or limited as described; P = planned; 
 | PDF-14 | AcroForms fill/author/flatten | B | Fill supported single-line AcroForm text widgets and flatten their appearances into page contents. Authoring, other field types and data import/export remain open. [Evidence](evidence/milestone-0.19.md) |
 | PDF-15 | XFA and complex interactive forms | R | supported subset; no arbitrary scripts |
 | PDF-16 | OCR/searchable PDF | B | Optional local English, French and German selection, searchable copies and per-word position/confidence. Mixed pages, existing text and rotation exercised. Handwriting and general accuracy qualification pending. [Evidence](evidence/milestone-0.10.md) |
-| PDF-17 | Encryption/password/permissions | P | preserve restrictions, reject unsafe input |
-| PDF-18 | True permanent redaction/sanitize | P | independent forensic checks |
+| PDF-17 | Encryption/password/permissions | B | Create an AES-256 revision 6 protected copy with distinct user/owner passwords and print/copy permissions. Opening encrypted inputs in the workspace remains pending. |
+| PDF-18 | True permanent redaction/sanitize | B | Burn selected rectangles into displayed pixels and rebuild all pages. Output drops searchable text, metadata from the input, attachments and interactive objects. [Evidence](evidence/milestone-0.20.md) |
 | PDF-19 | Drawn e-signature | P | distinguish appearance from certificate |
 | PDF-20 | Digital signature/certification/validation | R | trust chain/revocation, timestamps |
 | PDF-21 | Accessibility tags/reading order | P | PDF/UA evaluation, screen reader |

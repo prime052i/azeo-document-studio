@@ -458,6 +458,7 @@ fn main() {
             editable_objects,
             form_fields,
             pdf_commands::edit_pdf,
+            pdf_commands::privacy_copy,
             pdf_commands::pdf_history,
             pdf_commands::save_pdf_copy,
             markdown_image,
