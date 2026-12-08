@@ -44,7 +44,7 @@ Status: B = baseline implemented, partial or limited as described; P = planned; 
 | CV-08 | Office → PDF and Markdown | P | safe Office/LibreOffice/MarkItDown adapters |
 | CV-09 | Legacy Office/ODF/RTF/TXT | R | format and engine support validation |
 | CV-10 | Extract original images/vector figures | B | Visible raster and caption-associated vector groups, safe PNG crops and eligible original JPEGs in the Markdown package. Complex segmentation and broader corpus qualification remain open. [Evidence](evidence/milestone-0.9.md) |
-| CV-11 | Advanced tables/equations/reading order | B | Optional native single/two-column projection tested against Word and OpenOffice source order. Native ruled cell spans and conservative adjacent-page continuation are available. Borderless tables, formulas and broader reading order remain open. [Evidence](evidence/milestone-0.8.md) |
+| CV-11 | Advanced tables/equations/reading order | B | Optional native single/two-column projection tested against Word and OpenOffice source order. Native ruled cell spans and conservative adjacent-page continuation are available. Native equality, script and simple fraction candidates export to LaTeX and OMML with source crops. Broader mathematical notation and borderless tables remain open. [Formula evidence](evidence/milestone-0.12.md) [Evidence](evidence/milestone-0.8.md) |
 | CV-12 | Batch/multi-engine routing/quality report | P | partial/cancel/retry and reproducible manifest |
 | PR-01 | Markdown browser print | B | browser dialog only; no platform verification |
 | PR-02 | Native PDF print/page setup | P | accurate preview and printer capabilities |

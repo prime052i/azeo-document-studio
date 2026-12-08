@@ -11,7 +11,7 @@ from pypdf import PdfReader
 from pypdf.errors import PdfReadError
 from pypdf.generic import RectangleObject
 
-from . import attachment_metadata, figure_regions, table_grid
+from . import attachment_metadata, equations, figure_regions, table_grid
 from .source_images import SourceImages
 from .document_model import Box, NativeDocument, NativeLine, NativePage, NativeTable, PageGeometry
 
@@ -59,7 +59,7 @@ def page_box_mapper(page: Page, geometry: PageGeometry) -> Callable[[Box], Box]:
 
 
 def _read_page(page: Page, geometry: PageGeometry, cells_remaining: int,
-               sources: SourceImages | None) -> tuple[NativePage, int]:
+               sources: SourceImages | None, include_equations: bool = False) -> tuple[NativePage, int]:
     number = page.page_number
     page_box = page_box_mapper(page, geometry)
     text = page.extract_text()
@@ -88,6 +88,8 @@ def _read_page(page: Page, geometry: PageGeometry, cells_remaining: int,
         tables.append(NativeTable(f"p{number}-table{index}", page_box(table.bbox), values,
                                   table_grid.reconstruct(table, values, page_box)))
     result = NativePage(number, geometry, text, lines, tables, len(page.images))
+    if include_equations:
+        result.equations, result.equation_warnings = equations.collect(page, geometry, page_box, lines, tables)
     if sources is not None:
         result.figures, result.figure_warnings = figure_regions.collect(page, geometry, lines, tables, page_box)
         used = {obj for figure in result.figures for obj in figure.objects}
@@ -98,7 +100,7 @@ def _read_page(page: Page, geometry: PageGeometry, cells_remaining: int,
     return result, cells_remaining
 
 
-def extract_document(data: bytes, *, include_assets: bool = False) -> NativeDocument:
+def extract_document(data: bytes, *, include_assets: bool = False, include_equations: bool = False) -> NativeDocument:
     reader = inspect(data)
     sources = SourceImages() if include_assets else None
     pages = []
@@ -114,7 +116,8 @@ def extract_document(data: bytes, *, include_assets: bool = False) -> NativeDocu
                 glyphs_remaining -= len(page.chars)
                 if glyphs_remaining < 0:
                     raise ValueError("PDF exceeds the native glyph budget")
-                result, cells_remaining = _read_page(page, geometry, cells_remaining, sources)
+                result, cells_remaining = _read_page(page, geometry, cells_remaining, sources,
+                                                     include_equations or include_assets)
                 pages.append(result)
                 page.close()
     except (MalformedPDFException, PdfminerException) as exc:

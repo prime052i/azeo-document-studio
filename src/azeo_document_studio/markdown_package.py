@@ -12,6 +12,7 @@ from zipfile import ZIP_DEFLATED, ZipFile
 
 from PIL import Image
 
+from .equation_export import EquationGallery
 from .figure_package import FigureGallery
 from .document_model import LegacyPage, NativeDocument, NativePage, PageAsset, SCHEMA_VERSION
 
@@ -149,6 +150,7 @@ def _assemble(data: bytes, doc: NativeDocument, render: Callable[[bytes, int], b
         write("source.pdf", [data])
         write("document.json", _json_array(pages))
 
+        equation_gallery = EquationGallery() if with_assets and any(p.equations or p.equation_warnings for p in doc.pages) else None
         gallery = FigureGallery() if with_assets else None
         assets = []
         for page in doc.pages:
@@ -157,6 +159,8 @@ def _assemble(data: bytes, doc: NativeDocument, render: Callable[[bytes, int], b
             with Image.open(BytesIO(png)) as image:
                 width, height = image.size
                 asset = PageAsset(f"p{page.number}-image", path, sha256(png).hexdigest(), width, height)
+                if equation_gallery is not None:
+                    equation_gallery.add(page, image, path, lambda target, payload: write(target, [payload]))
                 if gallery is not None:
                     gallery.add_page(page, image, asset, lambda target, payload: write(target, [payload]))
             assets.append(asset)
@@ -178,6 +182,16 @@ def _assemble(data: bytes, doc: NativeDocument, render: Callable[[bytes, int], b
         profile = {}
         if doc.attachments is not None and not with_assets:
             profile["asset_warning"] = "Supplemental assets and table structure omitted to preserve the source and page evidence within the package limit"
+        if equation_gallery is not None:
+            entry = {"schema_version":"1.0.0", "source_sha256":doc.source_sha256,
+                     "coordinate_space":"rotated_crop_top_left_pt", "markdown_range_unit":"unicode_code_point",
+                     "pages":equation_gallery.pages}
+            if equation_gallery.regions:
+                content += "\n[Equations](equations.md)\n"
+                entry["markdown_path"] = "equations.md"
+                write("equations.md", [equation_gallery.content.getvalue().encode("utf-8")])
+            write("equations.json", [_json(entry)])
+            profile["equations"] = "equations.json"
         if with_assets and any(p.tables for p in doc.pages):
             from .table_grid import record
             write("table-structure.json", [_json(record(doc))])

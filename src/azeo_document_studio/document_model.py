@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, NamedTuple, TypedDict
 
 if TYPE_CHECKING:
     from .attachment_metadata import Attachment
+    from .equations import Equation
     from .figure_regions import Figure
     from .source_images import SourceImages
     from .table_grid import Grid
@@ -107,6 +108,8 @@ class NativePage:
     lines: list[NativeLine]
     tables: list[NativeTable]
     image_objects: int
+    equations: list[Equation] = field(default_factory=list)
+    equation_warnings: list[str] = field(default_factory=list)
     figures: list[Figure] = field(default_factory=list)
     figure_warnings: list[str] = field(default_factory=list)
     original_images: dict[str, str] = field(default_factory=dict)

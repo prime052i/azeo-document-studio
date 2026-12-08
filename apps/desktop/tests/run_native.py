@@ -67,6 +67,12 @@ def main() -> None:
             writer.append_pages_from_reader(PdfReader(BytesIO(drawing.getvalue())))
             writer.add_attachment("metadata.txt", b"reference")
             writer.write(pdf)
+        equation_run = "--equations" in sys.argv[2:]
+        if equation_run:
+            sys.path.insert(0, str(REPO / "tests"))
+            from equation_samples import equation_pages
+            pdf = work / "Equation study.pdf"
+            pdf.write_bytes(equation_pages())
         table_run = "--tables" in sys.argv[2:]
         if table_run:
             sys.path.insert(0, str(REPO / "tests"))
@@ -121,6 +127,15 @@ def main() -> None:
         if capture:
             shutil.copyfile(work / "editor.png", capture)
         if benchmark:
+            return
+        if equation_run:
+            with ZipFile(work / "Calibration.zip") as package:
+                assert package.read("source.pdf") == pdf_source
+                record = json.loads(package.read("equations.json"))
+                equations = record["pages"][0]["regions"]
+                assert equations[2]["latex"] == r"y=\frac{7}{9}"
+                assert package.read(equations[2]["path"]).startswith(b"\x89PNG")
+                assert record["pages"][1]["regions"][0]["latex"] is None
             return
         if table_run:
             with ZipFile(work / "Calibration.zip") as package:

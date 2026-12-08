@@ -7,7 +7,7 @@ import tempfile
 from zipfile import ZipFile
 
 
-def check(executable: Path, layout: bool = False, ocr: bool = False, tables: bool = False) -> None:
+def check(executable: Path, layout: bool = False, ocr: bool = False, tables: bool = False, equations: bool = False) -> None:
     fixture = Path(__file__).resolve().parents[3] / "tests/fixtures/native-map-0.1.zip"
     with ZipFile(fixture) as old, tempfile.TemporaryDirectory() as tmp:
         pdf = Path(tmp) / "fixture.pdf"
@@ -46,6 +46,16 @@ def check(executable: Path, layout: bool = False, ocr: bool = False, tables: boo
         reader = PdfReader(result)
         assert len(reader.pages) == 2 and "Café" in reader.pages[0].extract_text()
         assert pdf.read_bytes() == old.read("source.pdf")
+        if equations:
+            sys.path.insert(0, str(fixture.parents[1]))
+            from equation_samples import equation_pages
+            pdf.write_bytes(equation_pages())
+            subprocess.run([str(executable), "1", "export", str(pdf), str(result), "0"],
+                           check=True, timeout=120, cwd=tmp)
+            with ZipFile(result) as package:
+                first, second = json.loads(package.read("equations.json"))["pages"]
+                assert first["regions"][0]["latex"] == "E=mc^{2}"
+                assert second["regions"][0]["latex"] is None and package.read(second["regions"][0]["path"])
         if ocr:
             sys.path.insert(0, str(fixture.parents[1]))
             from ocr_samples import LABELS, scan
@@ -64,4 +74,4 @@ def check(executable: Path, layout: bool = False, ocr: bool = False, tables: boo
 
 
 if __name__ == "__main__":
-    check(Path(sys.argv[1]).resolve(), "--layout" in sys.argv[2:], "--ocr" in sys.argv[2:], "--tables" in sys.argv[2:])
+    check(Path(sys.argv[1]).resolve(), "--layout" in sys.argv[2:], "--ocr" in sys.argv[2:], "--tables" in sys.argv[2:], "--equations" in sys.argv[2:])

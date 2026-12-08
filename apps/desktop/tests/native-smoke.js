@@ -110,7 +110,7 @@
       await invoke("smoke_result", {passed:true, detail:"French OCR, cancellation, search, duplicate check and Save As"});
       return;
     }
-    if (pdf.textContent.includes("Figure study.pdf") || pdf.textContent.includes("Table study.pdf")) {
+    if (["Figure study.pdf","Table study.pdf","Equation study.pdf"].some(name => pdf.textContent.includes(name))) {
       await invoke("smoke_select_export");
       $(".tools button:last-child").click();
       await until(() => $("footer [role=status]").textContent === "Saved Calibration.zip", "figure package export");
