@@ -10,9 +10,14 @@ import pypdfium2 as pdfium
 from azeo_document_studio.docling_layout import available as layout_available
 from azeo_document_studio.markdown_package import write_package
 from azeo_document_studio.native_pdf import MAX_BYTES, extract_document, inspect
-from azeo_document_studio.pdf_edit import ReadOnlyPdf, UnsupportedCatalog, apply_edit, parse_edit
+from azeo_document_studio.ocr_models import available_languages
+from azeo_document_studio.pdf_edit import Recognize, ReadOnlyPdf, UnsupportedCatalog, apply_edit, parse_edit
 from azeo_document_studio.pdf_renderer import render
 from azeo_document_studio.pdf_viewer import document_text, outline, page_layer, raster
+
+
+class NoNewText(ValueError):
+    """The original already contains the available text."""
 
 
 def view(doc: pdfium.PdfDocument, operation: str, address: str) -> bytes:
@@ -72,13 +77,17 @@ def run(arguments: list[str]) -> None:
             with Path(additional[0]).open("rb") as stream:
                 other = stream.read(MAX_BYTES + 1)
         edit = parse_edit(json.loads(payload))
-        Path(destination).write_bytes(apply_edit(data, edit, other))
+        result = apply_edit(data, edit, other)
+        if isinstance(edit, Recognize) and result is data:
+            raise NoNewText("OCR found no additional text")
+        Path(destination).write_bytes(result)
         return
     destination, page_number = options
     if operation == "inspect":
         output = str(len(inspect(data).pages)).encode("ascii")
     elif operation == "inspect-info":
-        output = json.dumps({"pages": len(inspect(data).pages), "layout": layout_available()}).encode("ascii")
+        output = json.dumps({"pages": len(inspect(data).pages), "layout": layout_available(),
+                             "ocr_languages": available_languages()}).encode("ascii")
     elif operation == "render":
         output = render(data, int(page_number))
     elif operation in {"export", "export-layout"}:
@@ -91,6 +100,8 @@ def run(arguments: list[str]) -> None:
 if __name__ == "__main__":
     try:
         run(sys.argv[1:])
+    except NoNewText:
+        sys.exit(6)
     except ReadOnlyPdf:
         sys.exit(4)
     except UnsupportedCatalog:

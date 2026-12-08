@@ -5,7 +5,7 @@ import type { MarkdownHistory } from "./markdownModel";
 
 export type ActionId = "open" | "save" | "export" | "close" | "previousTab" | "nextTab";
 export type Action = { id: ActionId; label: string; shortcut: string };
-export type Opened = { id: string; name: string; kind: "pdf" | "markdown"; pages: number; layout: boolean; text: string | null };
+export type Opened = { id: string; name: string; kind: "pdf" | "markdown"; pages: number; layout: boolean; ocr_languages: string[]; text: string | null };
 export type Tab = Opened & PdfState & { editingPdf:boolean; draft: string; page: number; zoom: string; editorMode: "source" | "split" | "visual"; history: MarkdownHistory; assetRevision: number };
 
 export type JobNotice = (id: number | null) => void;

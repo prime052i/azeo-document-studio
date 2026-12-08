@@ -33,8 +33,11 @@ async def invalid(request,exc):return JSONResponse({'detail':str(exc)},status_co
 @app.get('/',response_class=HTMLResponse)
 def home():
     from .docling_layout import available
+    from .ocr_models import LANGUAGES, available_languages
+    ocr_choices = "".join(f'<option value="ocr-{code}">Searchable PDF ({LANGUAGES[code]})</option>'
+                          for code in available_languages())
     layout_choice = '<option value="layout-md">Markdown package with native reading order</option>' if available() else ""
-    return HTMLResponse((WEB/'index.html').read_text().replace('__SESSION_TOKEN__',TOKEN).replace('__LAYOUT_OPTION__', layout_choice),headers={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'"})
+    return HTMLResponse((WEB/'index.html').read_text().replace('__SESSION_TOKEN__',TOKEN).replace('__LAYOUT_OPTION__', layout_choice + ocr_choices),headers={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'"})
 
 @app.post('/api/documents',dependencies=[Depends(auth)])
 def upload(file:UploadFile=File(...)):

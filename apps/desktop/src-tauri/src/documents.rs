@@ -31,6 +31,7 @@ pub struct Opened {
     pub kind: Kind,
     pub pages: usize,
     pub layout: bool,
+    pub ocr_languages: Vec<String>,
     pub text: Option<String>,
 }
 
@@ -40,6 +41,7 @@ pub struct Document {
     pub kind: Kind,
     pub pages: usize,
     pub layout: bool,
+    pub ocr_languages: Vec<String>,
     pub origin: PathBuf,
     protected_inputs: Arc<BTreeSet<PathBuf>>,
     pub revision: u64,
@@ -90,6 +92,7 @@ impl Documents {
             kind: document.kind,
             pages: document.pages,
             layout: document.layout,
+            ocr_languages: document.ocr_languages.clone(),
             text,
         };
         self.entries.insert(id, Arc::new(document));
@@ -224,6 +227,7 @@ pub fn snapshot(path: &Path, job: &Job) -> Result<(Document, Option<String>), St
         asset_root: None,
         pages: 0,
         layout: false,
+        ocr_languages: Vec::new(),
         revision: 0,
         bytes: info.len(),
     };
@@ -254,6 +258,8 @@ pub fn snapshot(path: &Path, job: &Job) -> Result<(Document, Option<String>), St
         struct Info {
             pages: usize,
             layout: bool,
+            #[serde(default)]
+            ocr_languages: Vec<String>,
         }
         let bytes = doc.engine("inspect-info", 0, 128, job)?;
         let info: Info =
@@ -263,6 +269,7 @@ pub fn snapshot(path: &Path, job: &Job) -> Result<(Document, Option<String>), St
         }
         doc.pages = info.pages;
         doc.layout = info.layout;
+        doc.ocr_languages = info.ocr_languages;
         None
     };
     Ok((doc, text))
@@ -313,6 +320,7 @@ impl Document {
             return Err(match status.code() {
                 Some(3) => "Encrypted PDFs are unsupported.",
                 Some(4) => "Forms and signed PDFs are read-only in the page editor.",
+                Some(6) => "OCR found no additional text.",
                 Some(5) => "This edit cannot preserve all catalog or navigation features.",
                 _ => "PDF processing failed. Check the document and its size limits.",
             }
@@ -348,6 +356,11 @@ impl Document {
     ) -> Result<Document, String> {
         if other.is_some_and(|d| d.kind != Kind::Pdf) {
             return Err("Select a PDF to merge.".into());
+        }
+        if let Edit::Ocr { language } = &edit {
+            if !self.ocr_languages.contains(language) {
+                return Err("The selected OCR language is unavailable.".into());
+            }
         }
         let pages = edit.output_pages(self.pages, other.map(|d| d.pages))?;
         let mut request = NamedTempFile::new_in(self.folder.path())
@@ -454,6 +467,7 @@ mod tests {
             kind: Kind::Pdf,
             pages: 1,
             layout: false,
+            ocr_languages: Vec::new(),
             origin: original.canonicalize().unwrap(),
             protected_inputs: Arc::new(BTreeSet::from([secondary.canonicalize().unwrap()])),
             folder: Arc::new(folder),

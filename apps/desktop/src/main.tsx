@@ -49,6 +49,7 @@ function Workspace() {
   }
   function reportFailure(failure: unknown, label: string) {
     if (String(failure) === "Document operation cancelled.") setStatus("Operation cancelled");
+    else if (String(failure) === "OCR found no additional text.") setStatus(String(failure));
     else { setError(String(failure)); setStatus(label); }
   }
   async function cancelJob(id: number) {
@@ -71,7 +72,7 @@ function Workspace() {
         setStatus(saved ? "Saved " + saved.name : "Save cancelled");
         return;
       }
-      setStatus("Updating PDF…");
+      setStatus(op.action === "edit" && op.edit.kind === "ocr" ? "Recognizing text…" : "Updating PDF…");
       const state = op.action === "history" ? await desktop.pdfHistory(target.id,target.revision,op.redo) :
         await desktop.editPdf(target.id,target.revision,op.edit,op.additional,setJobId);
       viewerData.clear(target.id);

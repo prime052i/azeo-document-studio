@@ -2,6 +2,7 @@
 from hashlib import sha256
 from io import BytesIO
 from math import isfinite
+from typing import Callable
 
 import pdfplumber
 from pdfplumber.page import Page
@@ -39,8 +40,7 @@ def _pdf_box(rectangle: RectangleObject) -> Box:
             float(rectangle.right), float(rectangle.top))
 
 
-def _read_page(page: Page, geometry: PageGeometry, cells_remaining: int,
-               sources: SourceImages | None) -> tuple[NativePage, int]:
+def page_box_mapper(page: Page, geometry: PageGeometry) -> Callable[[Box], Box]:
     number = page.page_number
     # pdfplumber uses rotated media coordinates, anchored at its own media origin.
     media_left, media_top, _, _ = geometry.pdf_to_page.box(geometry.media_box)
@@ -55,6 +55,13 @@ def _read_page(page: Page, geometry: PageGeometry, cells_remaining: int,
             raise ValueError(f"Invalid native bounds on page {number}")
         return box
 
+    return page_box
+
+
+def _read_page(page: Page, geometry: PageGeometry, cells_remaining: int,
+               sources: SourceImages | None) -> tuple[NativePage, int]:
+    number = page.page_number
+    page_box = page_box_mapper(page, geometry)
     text = page.extract_text()
     lines = []
     cursor = 0

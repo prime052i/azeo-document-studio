@@ -19,7 +19,7 @@ Status: B = baseline implemented, partial or limited as described; P = planned; 
 | PDF-13 | Links/actions/bookmark author | P | no dangerous actions by default |
 | PDF-14 | AcroForms fill/author/flatten | P | field validation, export/import data |
 | PDF-15 | XFA and complex interactive forms | R | supported subset; no arbitrary scripts |
-| PDF-16 | OCR/searchable PDF | P | language selection and hidden text alignment |
+| PDF-16 | OCR/searchable PDF | B | Optional local English, French and German selection, searchable copies and per-word position/confidence. Mixed pages, existing text and rotation exercised. Handwriting and general accuracy qualification pending. [Evidence](evidence/milestone-0.10.md) |
 | PDF-17 | Encryption/password/permissions | P | preserve restrictions, reject unsafe input |
 | PDF-18 | True permanent redaction/sanitize | P | independent forensic checks |
 | PDF-19 | Drawn e-signature | P | distinguish appearance from certificate |

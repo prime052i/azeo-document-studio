@@ -27,6 +27,9 @@ pub enum Edit {
     Arrange {
         pages: Vec<usize>,
     },
+    Ocr {
+        language: String,
+    },
     Merge,
 }
 
@@ -36,6 +39,9 @@ impl Edit {
             return Err("Select a second PDF only for merge.".into());
         }
         match self {
+            Edit::Ocr { language } if matches!(language.as_str(), "eng" | "fra" | "deu") => {
+                Ok(current)
+            }
             Edit::Merge => current
                 .checked_add(additional.unwrap())
                 .filter(|n| *n <= 100)

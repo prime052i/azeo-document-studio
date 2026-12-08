@@ -7,7 +7,7 @@ import tempfile
 from zipfile import ZipFile
 
 
-def check(executable: Path, layout: bool = False) -> None:
+def check(executable: Path, layout: bool = False, ocr: bool = False) -> None:
     fixture = Path(__file__).resolve().parents[3] / "tests/fixtures/native-map-0.1.zip"
     with ZipFile(fixture) as old, tempfile.TemporaryDirectory() as tmp:
         pdf = Path(tmp) / "fixture.pdf"
@@ -43,8 +43,22 @@ def check(executable: Path, layout: bool = False) -> None:
         reader = PdfReader(result)
         assert len(reader.pages) == 2 and "Café" in reader.pages[0].extract_text()
         assert pdf.read_bytes() == old.read("source.pdf")
+        if ocr:
+            sys.path.insert(0, str(fixture.parents[1]))
+            from ocr_samples import LABELS, scan
+            for code, label in LABELS.items():
+                source = scan(label)
+                pdf.write_bytes(source)
+                request.write_text(json.dumps({"kind":"ocr", "language":code}))
+                subprocess.run([str(executable), "1", "edit", str(pdf), str(result), str(request)],
+                               check=True, timeout=120, cwd=tmp)
+                form = PdfReader(result).pages[0]["/Resources"]["/XObject"]["/AzeoOCR"]
+                words = json.loads(form["/AzeoOCREvidence"].get_data())["words"]
+                assert " ".join(w["text"] for w in words) == label
+                assert pdf.read_bytes() == source
+            print("Frozen OCR recognized all three language fixtures with matching embedded evidence")
     print("Packaged worker passed inspection, rendering, mapped ZIP export and edited-copy reopen")
 
 
 if __name__ == "__main__":
-    check(Path(sys.argv[1]).resolve(), "--layout" in sys.argv[2:])
+    check(Path(sys.argv[1]).resolve(), "--layout" in sys.argv[2:], "--ocr" in sys.argv[2:])

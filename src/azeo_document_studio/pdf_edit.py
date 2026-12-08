@@ -45,11 +45,22 @@ class Merge:
     """Append a second document, retaining the primary document's metadata."""
 
 
-Edit = Rotate | RegionEdit | Arrange | Merge
+@dataclass(frozen=True)
+class Recognize:
+    language: str
+
+
+Edit = Rotate | RegionEdit | Arrange | Merge | Recognize
 
 
 def parse_edit(spec: Mapping[str, object]) -> Edit:
     kind = spec.get("kind")
+    if kind == "ocr" and set(spec) == {"kind", "language"}:
+        from .ocr_models import LANGUAGES
+        language = spec["language"]
+        if not isinstance(language, str) or language not in LANGUAGES:
+            raise ValueError("Choose a supported OCR language")
+        return Recognize(language)
     if kind == "merge" and set(spec) == {"kind"}:
         return Merge()
     if kind == "arrange" and set(spec) == {"kind", "pages"}:
@@ -205,9 +216,12 @@ def _edit_page(writer: PdfWriter, edit: Rotate | RegionEdit) -> None:
 
 
 def apply_edit(data: bytes, edit: Edit, additional: bytes | None = None) -> bytes:
-    reader = _editable(data)
     if additional is not None and not isinstance(edit, Merge):
         raise ValueError("Only merge accepts a second document")
+    if isinstance(edit, Recognize):
+        from .ocr_pdf import searchable_copy
+        return searchable_copy(data, edit.language).pdf
+    reader = _editable(data)
     if isinstance(edit, Arrange):
         if len(edit.pages) != len(set(edit.pages)):
             raise ValueError("Choose distinct pages")

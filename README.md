@@ -19,6 +19,7 @@ Open http://127.0.0.1:8765 if the browser does not open. Stop with Ctrl+C. Use o
 ## Implemented
 
 - Native desktop tabs, PDF search and text selection, thumbnails, outline navigation and tiled detail zoom. Markdown supports source, split and visual views with local PNGs, equations and table cells. [Desktop usage](apps/desktop/README.md)
+- Searchable PDF copies use optional local English, French or German OCR with positioned text and source evidence. [Usage and provisioning](docs/CONVERSION.md#offline-searchable-pdf)
 - Real PDF page rendering and navigation; native text and heuristic table extraction.
 - Markdown authoring, safe basic preview, open/save, browser print, basic text PDF export.
 - PDF → Markdown ZIP containing the source PDF, per-page PNGs, text, tables and a manifest. The versioned document model maps native lines, detected tables and image references to exact Markdown ranges and source-page coordinates.
@@ -28,7 +29,7 @@ Open http://127.0.0.1:8765 if the browser does not open. Stop with Ctrl+C. Use o
 
 ## Not implemented
 
-Native signed desktop installers, advanced PDF editing, searchable OCR, general semantic layout reconstruction, complex figure segmentation, LaTeX recognition, editable slide reconstruction, PDF signatures/redaction, PDF/A, real printer-driver integration, robust cross-platform print pipeline, project persistence, Windows worker containment and commercial accessibility/performance/security qualification. The browser preview blocks image loading. The native editor previews static PNGs from the opened Markdown folder. Exported Markdown packages include page images and link to extracted figure regions when available. Tables may duplicate page text; Office exports are not faithful reconstruction. Excel cell values are strings to avoid formula injection. Basic PDF export does not implement Markdown tables/math/images. No cloud calls or AI models.
+Native signed desktop installers, advanced PDF editing, general semantic layout reconstruction, complex figure segmentation, LaTeX recognition, editable slide reconstruction, PDF signatures/redaction, PDF/A, real printer-driver integration, robust cross-platform print pipeline, project persistence, Windows worker containment and commercial accessibility/performance/security qualification. The browser preview blocks image loading. The native editor previews static PNGs from the opened Markdown folder. Exported Markdown packages include page images and link to extracted figure regions when available. Tables may duplicate page text; Office exports are not faithful reconstruction. Excel cell values are strings to avoid formula injection. Basic PDF export does not implement Markdown tables/math/images. OCR uses separately provisioned local language models.
 
 Install the optional `layout` extra for a native-text reading-order projection in Markdown packages. The macOS shell supports cancellable PDF jobs and scoped worker access. [Worker limits](docs/evidence/milestone-0.7.md) [Layout profile](docs/CONVERSION.md#optional-native-reading-order)
 

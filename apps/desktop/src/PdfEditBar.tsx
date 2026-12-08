@@ -2,12 +2,14 @@ import { useState } from "react";
 import { pageOrder, type PdfOperation, type Region } from "./pdfEdits";
 import type { Tab } from "./workspace";
 export type RegionTool = "crop" | "highlight" | "note";
-export type EditTool = RegionTool | "rotate" | "arrange" | "merge";
+export type EditTool = RegionTool | "rotate" | "arrange" | "merge" | "ocr";
+const languages: Record<string, string> = {eng: "English", fra: "French", deu: "German"};
 
 export function PdfEditBar({ tab, others, busy, perform, tool, setTool, region, setRegion }: {
   tab:Tab; others:Tab[]; busy:boolean; perform:(op:PdfOperation) => void;
   tool:EditTool; setTool:(mode:EditTool) => void; region:Region; setRegion:(box:Region) => void;
 }) {
+  const [language,setLanguage] = useState(tab.ocr_languages[0] ?? "");
   const [note,setNote] = useState("");
   const [order,setOrder] = useState(`1-${tab.pages}`);
   const [other,setOther] = useState(others[0]?.id ?? "");
@@ -15,7 +17,8 @@ export function PdfEditBar({ tab, others, busy, perform, tool, setTool, region, 
   function apply() {
     try {
       setError("");
-      if (tool === "arrange") perform({action:"edit",edit:{kind:tool,pages:pageOrder(order,tab.pages)}});
+      if (tool === "ocr") perform({action:"edit",edit:{kind:tool,language}});
+      else if (tool === "arrange") perform({action:"edit",edit:{kind:tool,pages:pageOrder(order,tab.pages)}});
       else if (tool === "merge") perform({action:"edit",edit:{kind:tool},additional:other});
       else if (tool === "crop") perform({action:"edit",edit:{kind:tool,page:tab.page,rect:region}});
       else if (tool === "highlight" || tool === "note") perform({action:"edit",edit:{kind:tool,page:tab.page,rect:region,text:note}});
@@ -24,6 +27,7 @@ export function PdfEditBar({ tab, others, busy, perform, tool, setTool, region, 
   return <fieldset className="pdf-editor" disabled={busy}><legend>PDF editing</legend>
     <select aria-label="PDF edit tool" value={tool} onChange={e => {setError("");setTool(e.target.value as EditTool);}}>
       <option value="rotate">Rotate page</option><option value="arrange">Reorder or extract</option>
+      {tab.ocr_languages.length > 0 && <option value="ocr">Recognize text</option>}
       <option value="merge">Append PDF</option><option value="crop">Crop page</option>
       <option value="highlight">Highlight region</option><option value="note">Add note</option>
     </select>
@@ -31,6 +35,8 @@ export function PdfEditBar({ tab, others, busy, perform, tool, setTool, region, 
       <button onClick={() => perform({action:"edit",edit:{kind:"rotate",page:tab.page,degrees:-90}})}>Rotate left</button>
       <button onClick={() => perform({action:"edit",edit:{kind:"rotate",page:tab.page,degrees:90}})}>Rotate right</button>
     </> : <>
+      {tool === "ocr" && <label>Recognition language <select value={language} onChange={e => setLanguage(e.target.value)}>
+        {tab.ocr_languages.map(code => <option key={code} value={code}>{languages[code]}</option>)}</select></label>}
       {tool === "arrange" && <label>Keep pages in order <input value={order} maxLength={500} onChange={e => setOrder(e.target.value)} /></label>}
       {tool === "merge" && (others.length ? <label>Append <select value={other} onChange={e => setOther(e.target.value)}>
         {others.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label> : <span>Open a second PDF to append its pages.</span>)}

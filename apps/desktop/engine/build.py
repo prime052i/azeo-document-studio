@@ -13,14 +13,29 @@ ROOT = Path(__file__).resolve().parents[1]
 def main() -> None:
     options = argparse.ArgumentParser(description=__doc__)
     options.add_argument("--layout", action="store_true", help="include the pinned, locally installed Docling layout extra")
-    layout = options.parse_args().layout
+    options.add_argument("--ocr-models", type=Path, help="include verified local OCR models and their license")
+    args = options.parse_args()
     modules = ["--exclude-module", "docling_parse", "--exclude-module", "docling_core"]
-    if layout:
+    if args.layout:
         from azeo_document_studio.docling_layout import available
         if not available():
             options.error("install the project's layout extra before building a layout-enabled worker")
         modules = ["--copy-metadata", "docling-parse", "--copy-metadata", "docling-core",
                    "--collect-data", "docling_parse", "--collect-data", "docling_core"]
+    if args.ocr_models:
+        from importlib.util import find_spec
+        from azeo_document_studio.ocr_models import DIGESTS, LICENSE_DIGEST, verified
+        if find_spec("tesserocr") is None:
+            options.error("install the OCR extra before building an OCR-enabled worker")
+        models = args.ocr_models.resolve()
+        for name, digest in {**{k+".traineddata": v for k, v in DIGESTS.items()},
+                             "LICENSE": LICENSE_DIGEST}.items():
+            if not verified(models / name, digest):
+                options.error(f"missing or incorrect OCR model distribution file: {name}")
+            modules.extend(["--add-data", f"{models / name}:azeo_document_studio/tessdata"])
+        modules.extend(["--collect-all", "tesserocr", "--copy-metadata", "tesserocr"])
+    else:
+        modules.extend(["--exclude-module", "tesserocr"])
     host = subprocess.check_output(["rustc", "-vV"], text=True)
     triple = next(line.removeprefix("host: ") for line in host.splitlines() if line.startswith("host: "))
     extension = ".exe" if os.name == "nt" else ""

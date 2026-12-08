@@ -37,3 +37,7 @@ Build the adapter and frontend first. Run `cargo test --locked --features custom
 ## Build the optional Docling profile
 
 In the project environment install `python -m pip install -e ".[desktop-build,layout]"`. From the repository root run `python apps/desktop/engine/build.py --layout` and rebuild the shell. Open a PDF and select **Include reading order**, then export the Markdown package. The checkbox appears when the worker reports the installed provider. The ordinary engine build excludes the optional packages. The layout profile uses local native text and requires no model download. [Verification and supported layouts](../../docs/evidence/milestone-0.8.md)
+
+## Searchable PDF development build
+
+An OCR-enabled worker adds **Edit PDF → Recognize text**. Pick English, French or German, apply, then use Find and **Save edited PDF as…**. The operation supports cancellation and undo. Build with the `ocr` and `desktop-build` extras and `python apps/desktop/engine/build.py --ocr-models /path/to/tessdata`. Add `--layout` when both optional profiles are required. [Model provisioning](../../docs/CONVERSION.md#offline-searchable-pdf)

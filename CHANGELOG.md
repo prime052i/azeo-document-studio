@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added local English, French and German OCR for searchable PDF copies. Existing PDF text, page pixels and source files are preserved on the tested scans. [OCR verification](docs/evidence/milestone-0.10.md)
+
 - Markdown packages now link to a figure gallery with rendered crops, captions, eligible original JPEGs and an attachment metadata catalog. [Asset verification](docs/evidence/milestone-0.9.md)
 
 - Added an optional offline Docling reading-order profile to Markdown packages. Both W3C two-column examples matched the order in their authoring documents. [Layout evidence](docs/evidence/milestone-0.8.md)

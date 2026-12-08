@@ -77,6 +77,39 @@
       return;
     }
     expect(document.activeElement === pdf, "active PDF tab receives keyboard focus");
+    if (pdf.textContent.includes("French scan.pdf")) {
+      const button = label => [...document.querySelectorAll("button")].find(b => b.textContent === label);
+      const value = (el, text, event) => {
+        Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), "value").set.call(el, text);
+        el.dispatchEvent(new Event(event, {bubbles:true}));
+      };
+      const status = () => $("footer [role=status]").textContent;
+      button("Edit PDF").click();
+      await until(() => $(".pdf-editor option[value=ocr]"), "offline OCR capability");
+      value($('.pdf-editor select[aria-label="PDF edit tool"]'), "ocr", "change");
+      await until(() => $(".pdf-editor label select"), "OCR language choice");
+      value($(".pdf-editor label select"), "fra", "change");
+      button("Apply").click();
+      await until(() => button("Cancel operation"), "OCR cancellation available");
+      button("Cancel operation").click();
+      await until(() => status() === "Operation cancelled", "cancel OCR");
+      expect(!pdf.querySelector(".dirty"), "cancel preserves source");
+      button("Apply").click();
+      await until(() => status() === "Applied PDF edit", "OCR edit completed");
+      button("Find").click();
+      await until(() => $(".find-bar input"), "search input");
+      value($(".find-bar input"), "française", "input");
+      await until(() => $(".find-bar span")?.textContent === "1 of 1", "one accented search result");
+      value($('.pdf-editor select[aria-label="PDF edit tool"]'), "ocr", "change");
+      await until(() => $(".pdf-editor label select"), "repeat language choice");
+      value($(".pdf-editor label select"), "fra", "change");
+      button("Apply").click();
+      await until(() => status() === "OCR found no additional text.", "repeat OCR");
+      await invoke("smoke_select_export"); button("Save edited PDF as…").click();
+      await until(() => status() === "Saved Calibration-edited.pdf", "save searchable copy");
+      await invoke("smoke_result", {passed:true, detail:"French OCR, cancellation, search, duplicate check and Save As"});
+      return;
+    }
     if (pdf.textContent.includes("Figure study.pdf")) {
       await invoke("smoke_select_export");
       $(".tools button:last-child").click();

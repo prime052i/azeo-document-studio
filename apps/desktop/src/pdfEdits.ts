@@ -2,7 +2,7 @@ export type Region = [number, number, number, number];
 export type PdfEdit = { kind: "rotate"; page: number; degrees: number }
   | { kind: "crop"; page: number; rect: Region }
   | { kind: "note" | "highlight"; page: number; rect: Region; text: string }
-  | { kind: "arrange"; pages: number[] } | { kind: "merge" };
+  | { kind: "ocr"; language: string } | { kind: "arrange"; pages: number[] } | { kind: "merge" };
 export type PdfState = { pages:number; revision:number; pdfDirty:boolean; canUndoPdf:boolean; canRedoPdf:boolean };
 export type PdfOperation = { action:"edit"; edit:PdfEdit; additional?:string }
   | { action:"history"; redo:boolean } | { action:"save" };

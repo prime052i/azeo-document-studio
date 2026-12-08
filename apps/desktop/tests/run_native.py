@@ -67,6 +67,18 @@ def main() -> None:
             writer.append_pages_from_reader(PdfReader(BytesIO(drawing.getvalue())))
             writer.add_attachment("metadata.txt", b"reference")
             writer.write(pdf)
+        ocr_run = "--ocr" in sys.argv[2:]
+        if ocr_run:
+            from PIL import ImageDraw, ImageFont
+            import reportlab
+            from reportlab.lib.utils import ImageReader
+            pdf = work / "French scan.pdf"
+            canvas = Canvas(str(pdf), pagesize=(400, 180), invariant=True)
+            with Image.new("L", (1400, 210), 255) as scan:
+                font = ImageFont.truetype(str(Path(reportlab.__file__).parent / "fonts/Vera.ttf"), 66)
+                ImageDraw.Draw(scan).text((40,50), "École française", font=font, fill=0)
+                canvas.drawImage(ImageReader(scan), 20, 60, 365, 55)
+            canvas.save()
         edit_run = "--pdf-edits" in sys.argv[2:]
         first = notes
         if edit_run:
@@ -103,6 +115,12 @@ def main() -> None:
         if capture:
             shutil.copyfile(work / "editor.png", capture)
         if benchmark:
+            return
+        if ocr_run:
+            from azeo_document_studio.pdf_renderer import render
+            result = (work / "Calibration-edited.pdf").read_bytes()
+            assert pdf.read_bytes() == pdf_source and render(result, 0) == render(pdf_source, 0)
+            assert "française" in PdfReader(BytesIO(result)).pages[0].extract_text()
             return
         if figure_run:
             with ZipFile(work / "Calibration.zip") as package:
