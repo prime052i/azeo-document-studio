@@ -20,6 +20,7 @@ Open http://127.0.0.1:8765 if the browser does not open. Stop with Ctrl+C. Use o
 
 - Native desktop tabs, PDF search and text selection, thumbnails, outline navigation and tiled detail zoom. Markdown supports source, split and visual views with local PNGs, equations and table cells. [Desktop usage](apps/desktop/README.md)
 - Searchable PDF copies use optional local English, French or German OCR with positioned text and source evidence. [Usage and provisioning](docs/CONVERSION.md#offline-searchable-pdf)
+- Native and browser Markdown packages preserve ruled cell spans. The browser can export merged and continued tables to Excel with a source-page map. [Table export](docs/CONVERSION.md#reconstructed-ruled-tables)
 - Real PDF page rendering and navigation; native text and heuristic table extraction.
 - Markdown authoring, safe basic preview, open/save, browser print, basic text PDF export.
 - PDF → Markdown ZIP containing the source PDF, per-page PNGs, text, tables and a manifest. The versioned document model maps native lines, detected tables and image references to exact Markdown ranges and source-page coordinates.

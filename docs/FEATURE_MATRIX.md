@@ -36,7 +36,7 @@ Status: B = baseline implemented, partial or limited as described; P = planned; 
 | MD-06 | Git diff, versions, project library | P | conflict detection and history |
 | CV-01 | PDF → Markdown | B | ZIP with native line/table bounds, Markdown ranges, hashed page PNGs and source PDF. macOS ARM64 core/API and Chrome export verified ([evidence](evidence/milestone-0.2.md)) |
 | CV-02 | PDF → Word | B | text lines/tables or page images, not faithful layout |
-| CV-03 | PDF → Excel | B | detected tables as strings, no original formulas |
+| CV-03 | PDF → Excel | B | Baseline page sheets and a structured workbook with physical merges, continuation and source mapping. Values preserve their display strings. [Evidence](evidence/milestone-0.11.md) |
 | CV-04 | PDF → PowerPoint | B | page images + optional native text notes, not editable slides |
 | CV-05 | PDF → HTML/EPUB/JSON/CSV | P | JSON included in MD package only |
 | CV-06 | Markdown → PDF | B | basic heading/text PDF or browser print; no math/assets |
@@ -44,7 +44,7 @@ Status: B = baseline implemented, partial or limited as described; P = planned; 
 | CV-08 | Office → PDF and Markdown | P | safe Office/LibreOffice/MarkItDown adapters |
 | CV-09 | Legacy Office/ODF/RTF/TXT | R | format and engine support validation |
 | CV-10 | Extract original images/vector figures | B | Visible raster and caption-associated vector groups, safe PNG crops and eligible original JPEGs in the Markdown package. Complex segmentation and broader corpus qualification remain open. [Evidence](evidence/milestone-0.9.md) |
-| CV-11 | Advanced tables/equations/reading order | B | Optional native single/two-column projection tested against Word and OpenOffice source order. Advanced tables, formulas and broader reading order remain open. [Evidence](evidence/milestone-0.8.md) |
+| CV-11 | Advanced tables/equations/reading order | B | Optional native single/two-column projection tested against Word and OpenOffice source order. Native ruled cell spans and conservative adjacent-page continuation are available. Borderless tables, formulas and broader reading order remain open. [Evidence](evidence/milestone-0.8.md) |
 | CV-12 | Batch/multi-engine routing/quality report | P | partial/cancel/retry and reproducible manifest |
 | PR-01 | Markdown browser print | B | browser dialog only; no platform verification |
 | PR-02 | Native PDF print/page setup | P | accurate preview and printer capabilities |

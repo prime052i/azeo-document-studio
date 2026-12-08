@@ -8,7 +8,7 @@ from zipfile import ZipFile
 from playwright.sync_api import expect, sync_playwright
 
 
-def check_export(port: int = 8765, layout: bool = False, ocr: bool = False) -> None:
+def check_export(port: int = 8765, layout: bool = False, ocr: bool = False, tables: bool = False) -> None:
     url = f"http://127.0.0.1:{port}"
     with ZipFile(Path(__file__).parent / "fixtures" / "native-map-0.1.zip") as old:
         pdf = old.read("source.pdf")
@@ -44,6 +44,19 @@ def check_export(port: int = 8765, layout: bool = False, ocr: bool = False) -> N
         page.get_by_role("button", name="Close PDF").click()
         expect(page.locator("#status")).to_have_text("PDF closed")
         print("Chrome", browser.version, "PASS open, render, extract, preview table, download ZIP, verify map and close")
+        if tables:
+            from openpyxl import load_workbook
+            from table_samples import measurement_tables
+            page.locator("#file").set_input_files({"name":"table.pdf","mimeType":"application/pdf","buffer":measurement_tables()})
+            expect(page.locator("#status")).to_have_text("PDF opened")
+            page.locator("#fmt").select_option("structured-xlsx")
+            with page.expect_download() as event:
+                page.get_by_role("button", name="Export", exact=True).click()
+            downloaded = Path(tmp) / event.value.suggested_filename
+            event.value.save_as(downloaded)
+            sheet = load_workbook(downloaded)["Table 1"]
+            assert sheet["B3"].value == "-1.20E-03" and "A5:D5" in sheet.merged_cells
+            print("Chrome structured workbook download and reopen passed")
         if ocr:
             from pypdf import PdfReader
             from ocr_samples import LABELS, scan
@@ -63,4 +76,4 @@ def check_export(port: int = 8765, layout: bool = False, ocr: bool = False) -> N
 
 
 if __name__ == "__main__":
-    check_export(int(sys.argv[1]) if len(sys.argv) > 1 else 8765, "--layout" in sys.argv[2:], "--ocr" in sys.argv[2:])
+    check_export(int(sys.argv[1]) if len(sys.argv) > 1 else 8765, "--layout" in sys.argv[2:], "--ocr" in sys.argv[2:], "--tables" in sys.argv[2:])

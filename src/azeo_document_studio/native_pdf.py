@@ -11,7 +11,7 @@ from pypdf import PdfReader
 from pypdf.errors import PdfReadError
 from pypdf.generic import RectangleObject
 
-from . import attachment_metadata, figure_regions
+from . import attachment_metadata, figure_regions, table_grid
 from .source_images import SourceImages
 from .document_model import Box, NativeDocument, NativeLine, NativePage, NativeTable, PageGeometry
 
@@ -85,7 +85,8 @@ def _read_page(page: Page, geometry: PageGeometry, cells_remaining: int,
         if cells_remaining < 0:
             raise ValueError("PDF exceeds the detected table cell budget")
         values = [[cell or "" for cell in row] for row in table.extract()]
-        tables.append(NativeTable(f"p{number}-table{index}", page_box(table.bbox), values))
+        tables.append(NativeTable(f"p{number}-table{index}", page_box(table.bbox), values,
+                                  table_grid.reconstruct(table, values, page_box)))
     result = NativePage(number, geometry, text, lines, tables, len(page.images))
     if sources is not None:
         result.figures, result.figure_warnings = figure_regions.collect(page, geometry, lines, tables, page_box)

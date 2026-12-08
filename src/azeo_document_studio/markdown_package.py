@@ -177,7 +177,11 @@ def _assemble(data: bytes, doc: NativeDocument, render: Callable[[bytes, int], b
         write(model_path, chain([_json(metadata)[:-1], b',"pages":'], _json_array(records), [b"}"]))
         profile = {}
         if doc.attachments is not None and not with_assets:
-            profile["asset_warning"] = "Supplemental assets omitted to preserve the source and page evidence within the package limit"
+            profile["asset_warning"] = "Supplemental assets and table structure omitted to preserve the source and page evidence within the package limit"
+        if with_assets and any(p.tables for p in doc.pages):
+            from .table_grid import record
+            write("table-structure.json", [_json(record(doc))])
+            profile["table_structure"] = "table-structure.json"
         if gallery is not None:
             catalog = {"schema_version": "1.0.0", "source_sha256": doc.source_sha256,
                        "coordinate_space": "rotated_crop_top_left_pt", "markdown_range_unit": "unicode_code_point",

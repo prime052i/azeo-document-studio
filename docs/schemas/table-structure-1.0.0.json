@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Azeo native ruled table structure",
+  "type": "object",
+  "required": ["schema_version", "source_sha256", "coordinate_space", "index_base", "tables"],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {"const": "1.0.0"},
+    "source_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "coordinate_space": {"const": "rotated_crop_top_left_pt"},
+    "index_base": {"const": 0},
+    "tables": {"type":"array","items":{"type":"object","required":["id","fragments"],"additionalProperties":false,
+      "properties":{"id":{"$ref":"#/$defs/id"},"fragments":{"type":"array","minItems":1,"items":{"$ref":"#/$defs/fragment"}}}}}
+  },
+  "$defs": {
+    "id":{"type":"string","pattern":"^p[1-9][0-9]*-table[1-9][0-9]*$"},
+    "coords":{"type":"array","minItems":2,"items":{"type":"number"}},
+    "box":{"type":"array","minItems":4,"maxItems":4,"items":{"type":"number"}},
+    "cell":{"type":"object","required":["row","column","row_span","column_span","bounds","text"],"additionalProperties":false,
+      "properties":{"row":{"type":"integer","minimum":0},"column":{"type":"integer","minimum":0},
+        "row_span":{"type":"integer","minimum":1},"column_span":{"type":"integer","minimum":1},
+        "bounds":{"$ref":"#/$defs/box"},"text":{"type":"string"}}},
+    "fragment":{"type":"object","required":["source_table","page","bounds","repeated_header_rows"],"additionalProperties":false,
+      "properties":{"source_table":{"$ref":"#/$defs/id"},"page":{"type":"integer","minimum":1},
+        "bounds":{"$ref":"#/$defs/box"},"repeated_header_rows":{"type":"integer","minimum":0,"maximum":2},
+        "x_edges":{"$ref":"#/$defs/coords"},"y_edges":{"$ref":"#/$defs/coords"},
+        "cells":{"type":"array","minItems":1,"items":{"$ref":"#/$defs/cell"}},
+        "rows":{"type":"array","items":{"type":"array","items":{"type":"string"}}},"review":{"type":"string"}},
+      "oneOf":[{"required":["x_edges","y_edges","cells"],"not":{"required":["rows"]}},
+               {"required":["rows","review"],"not":{"anyOf":[{"required":["x_edges"]},{"required":["y_edges"]},{"required":["cells"]}]}}]}
+  }
+}

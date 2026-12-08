@@ -67,6 +67,12 @@ def main() -> None:
             writer.append_pages_from_reader(PdfReader(BytesIO(drawing.getvalue())))
             writer.add_attachment("metadata.txt", b"reference")
             writer.write(pdf)
+        table_run = "--tables" in sys.argv[2:]
+        if table_run:
+            sys.path.insert(0, str(REPO / "tests"))
+            from table_samples import measurement_tables
+            pdf = work / "Table study.pdf"
+            pdf.write_bytes(measurement_tables())
         ocr_run = "--ocr" in sys.argv[2:]
         if ocr_run:
             from PIL import ImageDraw, ImageFont
@@ -115,6 +121,15 @@ def main() -> None:
         if capture:
             shutil.copyfile(work / "editor.png", capture)
         if benchmark:
+            return
+        if table_run:
+            with ZipFile(work / "Calibration.zip") as package:
+                assert package.read("source.pdf") == pdf_source
+                record = json.loads(package.read(json.loads(package.read("manifest.json"))["table_structure"]))
+                assert len(record["tables"]) == 1
+                first, second = record["tables"][0]["fragments"]
+                assert first["cells"][0]["column_span"] == 4 and second["repeated_header_rows"] == 2
+                assert any(c["text"] == "-1.20E-03" for c in first["cells"])
             return
         if ocr_run:
             from azeo_document_studio.pdf_renderer import render

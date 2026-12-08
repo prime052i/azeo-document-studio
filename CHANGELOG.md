@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added ruled-table cell geometry, merged ranges and multipage source mapping to Markdown packages and a structured Excel export. All 25 cells in the W3C PDF6 fixture matched its Word source. [Table evidence](docs/evidence/milestone-0.11.md)
+
 - Added local English, French and German OCR for searchable PDF copies. Existing PDF text, page pixels and source files are preserved on the tested scans. [OCR verification](docs/evidence/milestone-0.10.md)
 
 - Markdown packages now link to a figure gallery with rendered crops, captions, eligible original JPEGs and an attachment metadata catalog. [Asset verification](docs/evidence/milestone-0.9.md)

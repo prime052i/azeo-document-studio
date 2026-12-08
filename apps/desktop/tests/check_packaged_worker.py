@@ -7,7 +7,7 @@ import tempfile
 from zipfile import ZipFile
 
 
-def check(executable: Path, layout: bool = False, ocr: bool = False) -> None:
+def check(executable: Path, layout: bool = False, ocr: bool = False, tables: bool = False) -> None:
     fixture = Path(__file__).resolve().parents[3] / "tests/fixtures/native-map-0.1.zip"
     with ZipFile(fixture) as old, tempfile.TemporaryDirectory() as tmp:
         pdf = Path(tmp) / "fixture.pdf"
@@ -24,6 +24,9 @@ def check(executable: Path, layout: bool = False, ocr: bool = False) -> None:
             assert exported.testzip() is None
             assert exported.read("source.pdf") == old.read("source.pdf")
             model = json.loads(exported.read("document-model.json"))
+            if tables:
+                table = json.loads(exported.read("table-structure.json"))["tables"][0]["fragments"][0]
+                assert [c["text"] for c in table["cells"]] == ["Café", "-0.82"] * 2
             assert len(model["pages"]) == 3 and model["schema_version"] == "1.0.0"
         if layout:
             subprocess.run([str(executable), "1", "export-layout", str(pdf), str(result), "0"],
@@ -61,4 +64,4 @@ def check(executable: Path, layout: bool = False, ocr: bool = False) -> None:
 
 
 if __name__ == "__main__":
-    check(Path(sys.argv[1]).resolve(), "--layout" in sys.argv[2:], "--ocr" in sys.argv[2:])
+    check(Path(sys.argv[1]).resolve(), "--layout" in sys.argv[2:], "--ocr" in sys.argv[2:], "--tables" in sys.argv[2:])

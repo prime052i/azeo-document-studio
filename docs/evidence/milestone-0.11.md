@@ -1,0 +1,24 @@
+# 0.11 ruled table reconstruction
+
+## Scope and acceptance
+
+The native extractor serializes rectangular lists of strings. Its empty placeholders lose the distinction between a blank physical cell and a position covered by a merged cell. The baseline workbook exports one sheet per detected table and loses continuity across page boundaries.
+
+Reconstruct physical cells in ruled native tables from their individual rectangles and retain their display strings, row/column spans and page coordinates. Record repeated headers and matched column boundaries on adjacent pages for conservative continuation inference. Preserve ambiguous fragments individually with a review reason. Expose the structure in native and browser Markdown packages and a selectable structured Excel export. Keep the existing editable workbook and legacy Markdown projections compatible. Do not infer numeric types or original formulas in this increment.
+
+Check row/column merges, empty and multiline cells, signed exponents, leading zeroes, units and formula-like input. Reopen the workbook with an independent reader and compare cell text, merge ranges and source mappings against the authored reference. Exercise repeated headers, adjacent pages with mismatching geometry, overlap, missing cells and extraction budgets. Use existing dependencies. Rollback rebuilds the prior worker and drops the additive profile while retaining source PDFs, page evidence and prior packages.
+
+## Implementation and bounds
+
+Detected table rectangles are projected into displayed page points. Their unique edges define an elementary grid. Each physical cell must occupy a nonempty rectangle with complete coverage and no overlap. The native rows supply its exact display string. A failed reconstruction keeps the original rows and a review reason. Existing 100,000-slot document accounting bounds grid occupancy. Structured Excel export limits each workbook to 512 table sheets, each sheet to 1,024 merges and each cell to Excel's string length and character constraints.
+
+Continuation requires a single candidate at each page boundary, matching textual header content and spans, aligned column edges within two points, compatible page widths and neighboring page numbers. One repeated header or a spanning title plus header is supported. Both copies of the header and every source page number remain in the output. Geometrically similar unrelated tables can still require review. Borderless, scanned and complex nested tables need separate qualification. The new profile uses the repository's existing pdfplumber and openpyxl dependencies.
+
+## Verification
+
+- `python -m pytest -q tests/test_tables.py` passed five cases including the two-page authored fixture, four expected merged ranges, exact signed and zero-padded data, a formula-like string stored as text, an actual blank cell, separate fragments and rejected irregular grids. The test reopens XLSX and validates the ZIP table map with its JSON schema.
+- The W3C PDF6 authoring example provides a Word source and a repaired PDF. `python tests/qualify_tables.py /tmp/azeo-tables-011-w3c` compared all 25 reopened workbook cells with the DOCX table, trimming outer layout whitespace in the authoring document. All 25 matched including 16 numeric strings. PDF SHA-256 `45defa986c7f576d1243928126ad7dddc5deb915490a4b42d31c963076cffbe6`. DOCX SHA-256 `9dd91304d70c43b66c6acade15d29c32c38eebd0ed8414dfe59d5eb9c0db7b16`. [W3C PDF6 example files](https://www.w3.org/WAI/WCAG22/Techniques/pdf/PDF6.html)
+- `.venv/bin/python -m pytest -q` passed 59 tests with ten optional-profile skips. With the offline OCR models and Docling extra, all 69 passed. Both runs reported the existing Starlette test-client deprecation warning.
+- `python tests/browser_markdown_smoke.py <port> --layout --ocr --tables` downloaded and reopened a structured workbook in Chrome 158.0.8127.108. The run also exercised searchable PDF and mapped Markdown exports.
+- Rebuilt the frozen worker with `python apps/desktop/engine/build.py --layout --ocr-models /tmp/azeo-ocr-10-models`. The native WebKit exercise `python apps/desktop/tests/run_native.py /tmp/azeo-native-03-target/debug/azeo-desktop --tables` exported the two-page table. Reopening the package confirmed two joined fragments, the spans, repeated header, signed exponent and byte-identical source.
+- Built the development bundle with `npm --prefix apps/desktop run bundle -- --bundles app`. The local archive `apps/desktop/build/Azeo-Document-Studio-0.11-dev-macOS-arm64.zip` has SHA-256 `4c05900afbe3618a9b3481fac48c541f9c42a82cf9a26122c50fb9420800da91`. After ad-hoc signing and archive extraction, `codesign --verify --deep --strict` and `python apps/desktop/tests/check_packaged_worker.py <extracted-worker> --layout --ocr --tables` passed. Native Windows remains pending.

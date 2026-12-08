@@ -9,6 +9,7 @@ if TYPE_CHECKING:
     from .attachment_metadata import Attachment
     from .figure_regions import Figure
     from .source_images import SourceImages
+    from .table_grid import Grid
 
 SCHEMA_VERSION = "1.0.0"
 Box = tuple[float, float, float, float]
@@ -95,6 +96,7 @@ class NativeTable:
     id: str
     bbox: Box
     rows: list[list[str]]
+    grid: Grid | None = None
 
 
 @dataclass

@@ -110,11 +110,11 @@
       await invoke("smoke_result", {passed:true, detail:"French OCR, cancellation, search, duplicate check and Save As"});
       return;
     }
-    if (pdf.textContent.includes("Figure study.pdf")) {
+    if (pdf.textContent.includes("Figure study.pdf") || pdf.textContent.includes("Table study.pdf")) {
       await invoke("smoke_select_export");
       $(".tools button:last-child").click();
       await until(() => $("footer [role=status]").textContent === "Saved Calibration.zip", "figure package export");
-      await invoke("smoke_result", {passed:true, detail:"Native Markdown package exported figure regions and metadata"});
+      await invoke("smoke_result", {passed:true, detail:"Native Markdown package exported with structured evidence"});
       return;
     }
     if (pdf.textContent.includes("Layout study.pdf")) {
