@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { listen } from "@tauri-apps/api/event";
 import { available, desktop, dirty, type Action, type ActionId, type Opened, type Tab } from "./workspace";
+import type { PdfOperation } from "./pdfEdits";
 import { MarkdownHistory } from "./markdownModel";
 import { MarkdownEditor } from "./MarkdownEditor";
 import { ViewerData } from "./viewerData";
@@ -40,9 +41,33 @@ function Workspace() {
     }
   }, [activeId, tabs]);
   function add(opened: Opened) {
-    const tab: Tab = { ...opened, draft: opened.text ?? "", page: 0, zoom: "fit", editorMode:"source", history:new MarkdownHistory(), assetRevision:0 };
+    const tab: Tab = { ...opened, draft: opened.text ?? "", page: 0, zoom: "fit", editorMode:"source", history:new MarkdownHistory(), assetRevision:0, revision:0, pdfDirty:false, canUndoPdf:false, canRedoPdf:false, editingPdf:false };
     setTabs(current => [...current, tab]); focusTab(tab.id);
     setStatus("Opened " + tab.name);
+  }
+  function unlock() {
+    locked.current = false; setBusy(false);
+    if (quitPending.current) { quitPending.current = false; setTimeout(() => dispatch.current("quit"), 0); }
+    else if (hasPending.current) { hasPending.current = false; setTimeout(() => dispatch.current("pending"), 0); }
+  }
+  async function pdfOperation(target:Tab, op:PdfOperation) {
+    if (locked.current) return;
+    locked.current = true; setBusy(true); setError("");
+    try {
+      if (op.action === "save") {
+        const saved = await desktop.savePdfCopy(target.id,target.revision);
+        if (saved) change(target.id,saved.state);
+        setStatus(saved ? "Saved " + saved.name : "Save cancelled");
+        return;
+      }
+      setStatus("Updating PDF…");
+      const state = op.action === "history" ? await desktop.pdfHistory(target.id,target.revision,op.redo) :
+        await desktop.editPdf(target.id,target.revision,op.edit,op.additional);
+      viewerData.clear(target.id);
+      change(target.id,{...state,page:Math.min(state.pages-1,target.page)});
+      setStatus(op.action === "history" ? (op.redo ? "Redid PDF edit" : "Undid PDF edit") : "Applied PDF edit");
+    } catch (failure) { setError(String(failure)); setStatus("PDF operation failed"); }
+    finally { unlock(); }
   }
   async function run(id: ActionId | "quit" | "pending", target = active) {
     if (locked.current) {
@@ -51,6 +76,10 @@ function Workspace() {
       return;
     }
     if (id !== "pending" && id !== "quit" && !available(tabs, target, false).includes(id)) return;
+    if (id === "save" && target?.kind === "pdf") {
+      await pdfOperation(target,{action:"save"});
+      return;
+    }
     if (id === "previousTab" || id === "nextTab") {
       if (tabs.length > 1) {
         const next = (tabs.findIndex(t => t.id === activeId) + (id === "nextTab" ? 1 : -1) + tabs.length) % tabs.length;
@@ -94,11 +123,7 @@ function Workspace() {
         setStatus("Saved " + saved);
       }
     } catch (err) { setError(String(err)); setStatus("Operation failed"); }
-    finally {
-      locked.current = false; setBusy(false);
-      if (quitPending.current) { quitPending.current = false; setTimeout(() => dispatch.current("quit"), 0); }
-      else if (hasPending.current) { hasPending.current = false; setTimeout(() => dispatch.current("pending"), 0); }
-    }
+    finally { unlock(); }
   }
   dispatch.current = (id, target) => { void run(id, target); };
 
@@ -129,6 +154,7 @@ function Workspace() {
     <header>
       <div className="brand"><span className="brand-mark" aria-hidden="true">A</span><span>Azeo <strong>Document Studio</strong></span></div>
       {active && <div className="tools">{openButton}
+        {active.pdfDirty && !active.editingPdf && <button disabled={busy} onClick={() => dispatch.current("save")}>Save edited PDF as…</button>}
         <button disabled={busy} onClick={() => dispatch.current(active.kind === "pdf" ? "export" : "save")}>
           {name(active.kind === "pdf" ? "export" : "save")}</button>
       </div>}
@@ -156,7 +182,8 @@ function Workspace() {
         <button className="close-tab" disabled={busy} aria-label="Close active tab" title="Close active tab" onClick={() => dispatch.current("close")}>×</button>
       </div>
       <section role="tabpanel" id="document-panel" aria-labelledby={"tab-" + active.id}>
-        {active.kind === "pdf" ? <PdfView key={active.id} tab={active} data={viewerData} change={patch => change(active.id, patch)} /> :
+        {active.kind === "pdf" ? <PdfView key={active.id + "/" + active.revision} tab={active} others={tabs.filter(t => t.kind === "pdf" && t.id !== active.id)}
+          busy={busy} perform={op => { void pdfOperation(active,op); }} data={viewerData} change={patch => change(active.id, patch)} /> :
           <MarkdownEditor key={active.id} tab={active} busy={busy} change={patch => change(active.id, patch)}/>}
       </section>
     </> : <section className="empty">

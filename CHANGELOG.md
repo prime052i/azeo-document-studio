@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Connected PDF editing to the native viewer with region selection, bounded per-tab undo/redo and atomic Save As. Original and merged input files are protected. [Native edit exercise](docs/evidence/milestone-0.6.md)
+
 - Added a local edited-copy API for PDF notes, highlights, crop, rotate, reorder, extraction and merge. Verified annotation placement and reopened edited PDFs. [Page-edit verification](docs/evidence/milestone-0.6.md)
 
 - Added native Markdown split and visual modes, source-mapped edits and undo/redo. Tables, equations and local PNG references can be edited and saved as UTF-8. [Authoring verification](docs/evidence/milestone-0.5.md)

@@ -19,7 +19,7 @@ pub const ACTIONS: &[Action] = &[
     },
     Action {
         id: "save",
-        label: "Save Markdown as…",
+        label: "Save as…",
         shortcut: "CmdOrCtrl+S",
     },
     Action {

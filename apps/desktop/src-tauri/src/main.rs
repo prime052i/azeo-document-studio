@@ -2,6 +2,8 @@
 mod documents;
 mod markdown_assets;
 mod menus;
+mod pdf_commands;
+mod pdf_history;
 #[cfg(feature = "native-smoke")]
 mod smoke;
 mod viewer;
@@ -122,9 +124,10 @@ async fn select_output(
     panel: AsyncFileDialog,
     _window: &WebviewWindow,
     _kind: Kind,
+    _pdf_copy: bool,
 ) -> Option<PathBuf> {
     #[cfg(feature = "native-smoke")]
-    if let Some(path) = smoke::take_export_selection(_window, _kind) {
+    if let Some(path) = smoke::take_export_selection(_window, _kind, _pdf_copy) {
         return Some(path);
     }
     panel.save_file().await.map(|file| file.path().to_owned())
@@ -162,7 +165,7 @@ async fn save_document(
         }
         _ => return Err("Invalid output or Markdown exceeds 2 MiB.".into()),
     };
-    let Some(path) = select_output(panel, &window, doc.kind).await else {
+    let Some(path) = select_output(panel, &window, doc.kind, false).await else {
         return Ok(None);
     };
     let valid = match doc.kind {
@@ -211,9 +214,7 @@ async fn confirm_discard(window: WebviewWindow) -> bool {
     AsyncMessageDialog::new()
         .set_parent(&window)
         .set_title("Discard unsaved changes?")
-        .set_description(
-            "Closing will discard the unsaved Markdown edits in the tabs being closed.",
-        )
+        .set_description("Closing will discard the unsaved edits in the tabs being closed.")
         .set_buttons(MessageButtons::OkCancelCustom(
             "Discard changes".into(),
             "Keep editing".into(),
@@ -319,6 +320,9 @@ fn main() {
             open_pending,
             render_page,
             viewer_query,
+            pdf_commands::edit_pdf,
+            pdf_commands::pdf_history,
+            pdf_commands::save_pdf_copy,
             markdown_image,
             save_document,
             close_document,

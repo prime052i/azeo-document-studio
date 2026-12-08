@@ -1,7 +1,6 @@
 """Bounded, local PDF conversion baseline. Preserve page evidence; no OCR claims."""
 from io import BytesIO
 import re
-from pypdf import PdfWriter
 from docx import Document
 from docx.shared import Inches
 from openpyxl import Workbook
@@ -14,6 +13,7 @@ from xml.sax.saxutils import escape
 from .document_model import LegacyPage
 from .markdown_package import cell, markdown, write_package
 from .native_pdf import MAX_BYTES, MAX_PAGES, extract_document, inspect
+from .pdf_edit import manipulate
 from .pdf_renderer import MAX_PIXELS, render
 
 
@@ -62,15 +62,6 @@ def convert(data:bytes, fmt:str, mode:str='editable'):
             if mode=='editable': s.notes_slide.notes_text_frame.text=p['text']
         r.save(out); return out.getvalue(),'pptx'
     raise ValueError('Unsupported format')
-
-def manipulate(data:bytes, indices:list[int], rotation:int=0):
-    r=inspect(data)
-    if not indices or len(indices)>MAX_PAGES or rotation not in (0,90,180,270):raise ValueError('Invalid page operation')
-    w=PdfWriter()
-    for i in indices:
-        if not 0<=i<len(r.pages):raise ValueError('Invalid page index')
-        page=w.add_page(r.pages[i]); page.rotate(rotation)
-    b=BytesIO(); w.write(b);return b.getvalue()
 
 def markdown_pdf(text:str):
     if len(text)>200_000:raise ValueError('Markdown too large')

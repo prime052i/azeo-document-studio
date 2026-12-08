@@ -13,13 +13,13 @@ tauri = { version = "2", features = [] }
 rfd = { version = "0.15", features = ["common-controls-v6"] }
 serde = { version = "1", features = ["derive"] }
 tempfile = "3"
-serde_json = { version = "1", optional = true }
+serde_json = "1"
 cap-std = "=4.0.3"
 png = "=0.18.1"
 
 [features]
 custom-protocol = ["tauri/custom-protocol"]
-native-smoke = ["dep:objc2", "dep:objc2-app-kit", "dep:objc2-foundation", "dep:serde_json"]
+native-smoke = ["dep:objc2", "dep:objc2-app-kit", "dep:objc2-foundation"]
 
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = { version = "0.6", optional = true }

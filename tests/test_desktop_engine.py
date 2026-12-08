@@ -63,3 +63,26 @@ def test_viewer_session_recovers_after_rejected_query_and_stops_at_eof():
     assert next_frame()["glyphs"][0][0] == "Q"
     assert next_frame()[1] == "Café -0.82\nCafé -0.82"
     assert frames.read() == b""
+
+
+def test_edit_protocol_reopens_private_copy_and_refuses_forms(tmp_path):
+    from pypdf import PdfReader, PdfWriter
+    from pypdf.generic import NameObject, DictionaryObject
+    with ZipFile(ROOT / "tests/fixtures/native-map-0.1.zip") as archive:
+        original = archive.read("source.pdf")
+    path = tmp_path / "original.pdf"
+    path.write_bytes(original)
+    output = tmp_path / "edited.pdf"
+    request = tmp_path / "edit.json"
+    request.write_text('{"kind":"arrange","pages":[1,0]}')
+    run_worker(["1","edit",str(path),str(output),str(request)])
+    assert len(PdfReader(output).pages) == 2
+    assert path.read_bytes() == original
+    writer = PdfWriter(clone_from=PdfReader(path))
+    writer.root_object[NameObject("/AcroForm")] = DictionaryObject()
+    forms = tmp_path / "form.pdf"
+    writer.write(forms)
+    before = output.read_bytes()
+    with pytest.raises(ValueError,match="read-only"):
+        run_worker(["1","edit",str(forms),str(output),str(request)])
+    assert output.read_bytes() == before

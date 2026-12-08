@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import type { Region } from "./pdfEdits";
 import { type Hit, type Layer, type Query, ViewerData } from "./viewerData";
 
 export function useViewerResult<T>(data: ViewerData, id: string, page: number, kind: Query["kind"], enabled = true, column = 0, row = 0) {
@@ -74,8 +75,26 @@ function TextLayer({ layer, hit }: { layer: Layer; hit?: Hit }) {
   </svg>;
 }
 
-export function ViewerSurface({ data, id, page, name, zoom, navigate, hit }: ImageProps & {
-  name: string; zoom: string; navigate: (key: string) => void; hit?: Hit;
+function RegionSelector({ region, change }: { region:Region; change:(next:Region) => void }) {
+  const start = useRef<[number,number] | null>(null);
+  function point(e:React.PointerEvent<SVGSVGElement>): [number,number] {
+    const rect = e.currentTarget.getBoundingClientRect();
+    return [Math.min(1,Math.max(0,(e.clientX-rect.left)/rect.width)),Math.min(1,Math.max(0,(e.clientY-rect.top)/rect.height))];
+  }
+  function drag(e:React.PointerEvent<SVGSVGElement>) {
+    if (!start.current) return;
+    const [x,y] = point(e), [sx,sy] = start.current;
+    if (x !== sx && y !== sy) change([Math.min(x,sx),Math.min(y,sy),Math.max(x,sx),Math.max(y,sy)]);
+  }
+  return <svg className="region-selector" viewBox="0 0 1 1" preserveAspectRatio="none" aria-label="Editable page region"
+    onPointerDown={e => { if (e.button === 0) { start.current=point(e); e.currentTarget.setPointerCapture(e.pointerId); } }}
+    onPointerMove={drag} onPointerUp={e => { drag(e); start.current=null; }} onLostPointerCapture={() => { start.current=null; }}>
+    <rect x={region[0]} y={region[1]} width={Math.max(0,region[2]-region[0])} height={Math.max(0,region[3]-region[1])} vectorEffect="non-scaling-stroke"/>
+  </svg>;
+}
+
+export function ViewerSurface({ data, id, page, name, zoom, navigate, hit, region, setRegion }: ImageProps & {
+  region?:Region; setRegion:(next:Region) => void; name: string; zoom: string; navigate: (key: string) => void; hit?: Hit;
 }) {
   const preview = useViewerResult<string>(data, id, page, "preview");
   const layer = useViewerResult<Layer>(data, id, page, "layer");
@@ -130,6 +149,7 @@ export function ViewerSurface({ data, id, page, name, zoom, navigate, hit }: Ima
           width={Math.min(tileSize,width-col*tileSize)} height={Math.min(tileSize,height-row*tileSize)}/>;
       })}
       {layer?.value && <TextLayer layer={layer.value} hit={hit}/>}
+      {region && <RegionSelector region={region} change={setRegion}/>}
     </div> : <p role="status">{preview?.error ?? "Rendering page…"}</p>}
     {layer?.error && <p role="alert">Page text unavailable. {layer.error}</p>}
     {zoom === "actual" && layer?.value && !detail && <p role="status">Page exceeds the detail zoom limit. Showing the fitted preview.</p>}

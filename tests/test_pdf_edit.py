@@ -87,6 +87,17 @@ def test_existing_annotation_survives_page_reorder_and_reopen():
         assert document_text(doc) == ["Two", "One"]
 
 
+def test_legacy_browser_organizer_retains_repeats_rotation_and_metadata():
+    from azeo_document_studio.core import manipulate
+    source = labeled()
+    output = manipulate(source, [1,0,1],90)
+    result = PdfReader(BytesIO(output))
+    assert [p.extract_text().strip() for p in result.pages] == ["Two","One","Two"]
+    assert [p.rotation for p in result.pages] == [90,90,90]
+    assert result.metadata.title == "Project"
+    assert PdfReader(BytesIO(source)).pages[1].rotation == 0
+
+
 def test_guarded_catalog_and_input_validation():
     for spec in [{"kind":"rotate","page":False,"degrees":90},{"kind":"note","page":0,"rect":[0,0,1],"text":"x"},
                  {"kind":"arrange","pages":[0,"1"]}]:

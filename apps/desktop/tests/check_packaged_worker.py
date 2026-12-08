@@ -25,7 +25,15 @@ def check(executable: Path) -> None:
             assert exported.read("source.pdf") == old.read("source.pdf")
             model = json.loads(exported.read("document-model.json"))
             assert len(model["pages"]) == 3 and model["schema_version"] == "1.0.0"
-    print("Packaged worker passed inspection, rendering and mapped ZIP export")
+        request = Path(tmp) / "edit.json"
+        request.write_text('{"kind":"arrange","pages":[1,0]}', encoding="utf-8")
+        subprocess.run([str(executable), "1", "edit", str(pdf), str(result), str(request)],
+                       check=True, timeout=120, cwd=tmp)
+        from pypdf import PdfReader
+        reader = PdfReader(result)
+        assert len(reader.pages) == 2 and "Café" in reader.pages[0].extract_text()
+        assert pdf.read_bytes() == old.read("source.pdf")
+    print("Packaged worker passed inspection, rendering, mapped ZIP export and edited-copy reopen")
 
 
 if __name__ == "__main__":

@@ -14,9 +14,11 @@ export class ViewerData {
   private queue: Request[] = [];
   private running = false;
   private bytes = 0;
+  private generation = 0;
   private cache = new Map<string, ArrayBuffer>();
 
   clear(id: string) {
+    this.generation++;
     for (const [key, value] of this.cache) {
       if (key.startsWith(id + "/")) { this.cache.delete(key); this.bytes -= value.byteLength; }
     }
@@ -24,6 +26,7 @@ export class ViewerData {
 
   read(id: string, index: number, query: Query, signal: AbortSignal): Promise<ArrayBuffer> {
     const key = [id, index, query.kind, query.kind === "tile" ? query.column + "," + query.row : ""].join("/");
+    const generation = this.generation;
     const cached = this.cache.get(key);
     signal.throwIfAborted();
     if (cached) {
@@ -41,6 +44,7 @@ export class ViewerData {
           try {
             const value = await invoke<ArrayBuffer>("viewer_query", { id, index, query });
             if (signal.aborted) return;
+            if (generation !== this.generation) { resolve(value); return; }
             const previous = this.cache.get(key);
             if (previous) { this.bytes -= previous.byteLength; this.cache.delete(key); }
             while (this.cache.size && (this.cache.size >= 96 || this.bytes + value.byteLength > byteBudget)) {

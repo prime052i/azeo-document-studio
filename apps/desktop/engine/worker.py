@@ -9,6 +9,7 @@ import pypdfium2 as pdfium
 
 from azeo_document_studio.markdown_package import write_package
 from azeo_document_studio.native_pdf import MAX_BYTES, extract_document, inspect
+from azeo_document_studio.pdf_edit import ReadOnlyPdf, UnsupportedCatalog, apply_edit, parse_edit
 from azeo_document_studio.pdf_renderer import render
 from azeo_document_studio.pdf_viewer import document_text, outline, page_layer, raster
 
@@ -59,6 +60,19 @@ def run(arguments: list[str]) -> None:
         with closing(pdfium.PdfDocument(data)) as doc:
             serve(doc, sys.stdin.buffer, sys.stdout.buffer)
         return
+    if operation == "edit" and len(options) in (2, 3):
+        destination, request, *additional = options
+        with Path(request).open("rb") as stream:
+            payload = stream.read(64 * 1024 + 1)
+        if len(payload) > 64 * 1024:
+            raise ValueError("Edit request exceeds limit")
+        other = None
+        if additional:
+            with Path(additional[0]).open("rb") as stream:
+                other = stream.read(MAX_BYTES + 1)
+        edit = parse_edit(json.loads(payload))
+        Path(destination).write_bytes(apply_edit(data, edit, other))
+        return
     destination, page_number = options
     if operation == "inspect":
         output = str(len(inspect(data).pages)).encode("ascii")
@@ -74,6 +88,10 @@ def run(arguments: list[str]) -> None:
 if __name__ == "__main__":
     try:
         run(sys.argv[1:])
+    except ReadOnlyPdf:
+        sys.exit(4)
+    except UnsupportedCatalog:
+        sys.exit(5)
     except ValueError as error:
         if str(error) == "Encrypted PDFs are not supported in this release":
             sys.exit(3)

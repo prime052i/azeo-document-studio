@@ -1,9 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { PdfEditBar, type EditTool } from "./PdfEditBar";
+import type { PdfOperation, Region } from "./pdfEdits";
 import { Thumbnail, useViewerResult, ViewerSurface } from "./ViewerSurface";
 import { findMatches, type Bookmark, ViewerData } from "./viewerData";
 import { type Tab } from "./workspace";
 
-export function PdfView({ tab, change, data }: { tab: Tab; data: ViewerData; change: (patch: Partial<Tab>) => void }) {
+export function PdfView({ tab, change, data, others, busy, perform }: { tab: Tab; others:Tab[]; busy:boolean; perform:(op:PdfOperation) => void; data: ViewerData; change: (patch: Partial<Tab>) => void }) {
+  const [tool,setTool] = useState<EditTool>("rotate");
+  const [region,setRegion] = useState<Region>([0.1,0.1,0.9,0.9]);
   const [panel, setPanel] = useState("pages");
   const [showNav, setShowNav] = useState(false);
   const [finding, setFinding] = useState(false);
@@ -50,6 +54,7 @@ export function PdfView({ tab, change, data }: { tab: Tab; data: ViewerData; cha
         <button aria-label="Previous page" disabled={!tab.page} onClick={() => go(tab.page-1)}>‹</button>
         <button aria-label="Next page" disabled={tab.page === tab.pages-1} onClick={() => go(tab.page+1)}>›</button>
         <button ref={findButton} aria-expanded={finding} onClick={() => finding ? closeFind() : setFinding(true)}>Find</button>
+        <button disabled={busy} aria-expanded={tab.editingPdf} onClick={() => change({editingPdf:!tab.editingPdf})}>Edit PDF</button>
         <label>Zoom <select value={tab.zoom} onChange={e => change({ zoom: e.target.value })}>
           <option value="fit">Fit page</option><option value="width">Fit width</option><option value="actual">200% detail</option>
         </select></label>
@@ -66,7 +71,9 @@ export function PdfView({ tab, change, data }: { tab: Tab; data: ViewerData; cha
         <button disabled={!hits.length} onClick={() => step(1)} aria-label="Next match">›</button>
         <button onClick={closeFind}>Done</button>
       </div>}
-      <ViewerSurface data={data} id={tab.id} page={tab.page} name={tab.name} zoom={tab.zoom}
+      {tab.editingPdf && <PdfEditBar tab={tab} others={others} busy={busy} perform={perform} tool={tool} setTool={setTool} region={region} setRegion={setRegion}/>}
+      <ViewerSurface region={tab.editingPdf && !busy && ["crop","note","highlight"].includes(tool) ? region : undefined}
+        setRegion={setRegion} data={data} id={tab.id} page={tab.page} name={tab.name} zoom={tab.zoom}
         hit={hit?.page === tab.page ? hit : undefined}
         navigate={key => go(key === "Home" ? 0 : key === "End" ? tab.pages-1 : tab.page + (key === "PageDown" ? 1 : -1))}/>
     </div>

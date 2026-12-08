@@ -23,7 +23,7 @@ Open http://127.0.0.1:8765 if the browser does not open. Stop with Ctrl+C. Use o
 - Markdown authoring, safe basic preview, open/save, browser print, basic text PDF export.
 - PDF → Markdown ZIP containing the source PDF, per-page PNGs, text, tables and a manifest. The versioned document model maps native lines, detected tables and image references to exact Markdown ranges and source-page coordinates.
 - PDF → DOCX editable text and tables or visual page images; XLSX detected tables; PPTX page images, with native text in notes in the editable/notes profile (not editable slide objects).
-- PDF page reordering/extraction/rotation API; UI exports rotated current page.
+- Native PDF editing supports rotation, crop, reordering, extraction, merge, text notes and highlights with undo/redo and atomic Save As. The browser organizer and local API also produce edited copies.
 - Session token, localhost binding, basic file/page/pixel/session limits; no sandbox yet.
 
 ## Not implemented

@@ -43,6 +43,14 @@ def main() -> None:
                 canvas.drawString(72, 720, f"Navigation benchmark page {i+1}")
                 canvas.showPage()
             canvas.save()
+        edit_run = "--pdf-edits" in sys.argv[2:]
+        first = notes
+        if edit_run:
+            first = work / "Appendix.pdf"
+            appendix = Canvas(str(first), pagesize=(200,300), invariant=True)
+            appendix.drawString(15,240,"Appendix")
+            appendix.save()
+        pdf_source = pdf.read_bytes()
         capture = Path(sys.argv[sys.argv.index("--capture") + 1]) if "--capture" in sys.argv else None
         if capture and sys.platform != "darwin":
             raise ValueError("The window capture uses the macOS test shell.")
@@ -50,7 +58,7 @@ def main() -> None:
         if capture:
             env["AZEO_SMOKE_CAPTURE_EDITOR"] = "1"
         binary = Path(sys.argv[1]).resolve()
-        result = subprocess.run([str(binary), str(notes), str(pdf)], cwd=work,
+        result = subprocess.run([str(binary), str(first), str(pdf)], cwd=work,
                                 env=env,
                                 capture_output=True, text=True, timeout=160)
         # GUI subsystem builds on Windows may have no attached stdout. This marker
@@ -66,6 +74,20 @@ def main() -> None:
         if capture:
             shutil.copyfile(work / "editor.png", capture)
         if benchmark:
+            return
+        if edit_run:
+            import pypdfium2 as pdfium
+            from contextlib import closing
+            from azeo_document_studio.pdf_viewer import document_text, outline
+            assert pdf.read_bytes() == pdf_source
+            result = (work / "Calibration-edited.pdf").read_bytes()
+            reader = PdfReader(BytesIO(result))
+            assert len(reader.pages) == 3
+            assert reader.pages[0]["/Annots"][0].get_object()["/Contents"] == "Check value"
+            assert reader.pages[1]["/Annots"][0].get_object()["/Subtype"] == "/Highlight"
+            with closing(pdfium.PdfDocument(result)) as doc:
+                assert document_text(doc) == ["Café -0.82\nCafé -0.82","Q","Appendix"]
+                assert outline(doc)[0]["page"] == 0
             return
         assert notes.read_bytes() == original
         saved = (work / "Review-copy.md").read_bytes()

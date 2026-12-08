@@ -17,6 +17,60 @@
     const tabs = [...document.querySelectorAll("[role=tab]")];
     const pdf = tabs.find(t => t.textContent.includes("PDF"));
     const md = tabs.find(t => t.textContent.includes("MD"));
+    if (tabs.every(t => t.textContent.includes("PDF"))) {
+      const active = $('[role=tab][aria-selected="true"]');
+      const button = label => [...document.querySelectorAll("button")].find(b => b.textContent === label);
+      const value = (el,v) => {
+        Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), "value").set.call(el,v);
+        el.dispatchEvent(new Event(el.tagName === "SELECT" ? "change" : "input",{bubbles:true}));
+      };
+      const choose = async tool => {
+        value($('.pdf-editor select[aria-label="PDF edit tool"]'),tool);
+        await until(() => $('.pdf-editor select[aria-label="PDF edit tool"]').value === tool, "choose edit tool");
+      };
+      const apply = async label => {
+        const src = $(".paper")?.src;
+        button(label).click();
+        await until(() => $(".paper")?.naturalWidth && $(".paper").src !== src && !$(".pdf-editor").disabled, "revision after " + label);
+      };
+      expect(active.textContent.includes("Calibration.pdf"), "primary editable PDF");
+      button("Edit PDF").click();
+      await until(() => button("Rotate right"), "native PDF edit controls");
+      const width = $(".paper").naturalWidth;
+      await apply("Rotate right");
+      expect(active.querySelector(".dirty") && $(".paper").naturalWidth !== width, "rotated visible revision");
+      await apply("Undo PDF edit");
+      expect(!active.querySelector(".dirty") && $(".paper").naturalWidth === width, "undo returns original and clears dirty");
+      await apply("Redo PDF edit"); await apply("Undo PDF edit");
+      await choose("highlight"); await apply("Apply");
+      key($(".paper-area"),"PageDown");
+      await until(() => $(".paper")?.alt.endsWith("page 2") && $(".paper").naturalWidth, "page two for note");
+      await choose("note");
+      value($(".pdf-editor label input[maxlength='4096']"),"Check value");
+      await until(() => !button("Apply").disabled,"note ready");
+      if (navigator.userAgent.includes("Macintosh")) {
+        await delay(200);
+        await invoke("smoke_capture_editor");
+      }
+      await apply("Apply");
+      await choose("crop");
+      await apply("Apply");
+      await choose("arrange");
+      value($(".pdf-editor input[maxlength='500']"), "2,2"); button("Apply").click();
+      await until(() => $(".pdf-editor [role=alert]")?.textContent.includes("once"),"invalid page order refused");
+      value($(".pdf-editor input[maxlength='500']"), "2,1"); await apply("Apply");
+      await until(() => $(".viewer-bar").textContent.includes("of 2"),"page subset");
+      await choose("merge"); await apply("Apply");
+      await until(() => $(".viewer-bar").textContent.includes("of 3"),"merged page count");
+      await invoke("smoke_select_export"); button("Save edited PDF as…").click();
+      await until(() => $("footer [role=status]")?.textContent === "Saved Calibration-edited.pdf" && !active.querySelector(".dirty"), "atomic PDF save");
+      await apply("Undo PDF edit");
+      expect(active.querySelector(".dirty"), "undo away from saved revision marks dirty");
+      await apply("Redo PDF edit");
+      expect(!active.querySelector(".dirty"), "redo to saved revision clears dirty");
+      await invoke("smoke_result",{passed:true, detail:"PDF rotation, rendered revisions, undo/redo, crop, highlight, note, reorder/extract, merge and atomic Save As"});
+      return;
+    }
     expect(document.activeElement === pdf, "active PDF tab receives keyboard focus");
     if (pdf.textContent.includes("100 pages.pdf")) {
       const cold = [], warm = [];
@@ -42,7 +96,9 @@
     key($(".paper-area"), "PageDown");
     await until(() => $(".paper")?.naturalWidth && $(".paper").alt.endsWith("page 2") && $(".paper").src !== initial, "PageDown");
     await until(() => $(".thumbnail img")?.naturalWidth && $(".text-layer text")?.textContent.includes("Café -0.82"), "thumbnail and selection layer");
-    $(".viewer-bar button[aria-expanded]:last-of-type").click();
+    const thumb = $(".thumbnail img");
+    expect(thumb.getBoundingClientRect().height <= thumb.parentElement.getBoundingClientRect().height + 1, "thumbnail stays in its page row");
+    [...document.querySelectorAll(".viewer-bar button")].find(b => b.textContent === "Find").click();
     await until(() => $(".find-bar input"), "find field");
     setValue($(".find-bar input"), "CAFÉ -0.82", "input");
     await until(() => $(".find-bar span").textContent === "1 of 2" && document.querySelectorAll(".matches rect").length === 9, "case-insensitive matches and glyph highlights");

@@ -1,7 +1,9 @@
+use crate::pdf_history::{Edit, History, PdfState};
 use crate::viewer::{worker_command, Viewer, ViewerQuery};
 use serde::Serialize;
 use std::{
-    collections::HashMap,
+    collections::{BTreeSet, HashMap},
+    ffi::{OsStr, OsString},
     fs::File,
     io::{self, Read, Write},
     path::{Path, PathBuf},
@@ -38,6 +40,9 @@ pub struct Document {
     pub kind: Kind,
     pub pages: usize,
     pub origin: PathBuf,
+    protected_inputs: Arc<BTreeSet<PathBuf>>,
+    pub revision: u64,
+    pub bytes: u64,
     // Dropping the last handle removes the private snapshot.
     folder: Arc<TempDir>,
     viewer: Arc<Viewer>,
@@ -48,6 +53,8 @@ pub struct Document {
 pub struct Documents {
     entries: HashMap<String, Arc<Document>>,
     next: u64,
+    next_revision: u64,
+    history: HashMap<String, History>,
 }
 
 pub type Sessions = Mutex<Documents>;
@@ -94,8 +101,57 @@ impl Documents {
     }
     pub fn close(&mut self, id: &str) {
         self.entries.remove(id);
+        self.history.remove(id);
     }
 
+    pub fn pdf(&self, id: &str, revision: u64) -> Result<Arc<Document>, String> {
+        let doc = self.get(id)?;
+        if doc.kind != Kind::Pdf || doc.revision != revision {
+            return Err("The PDF changed. Retry with the current view.".into());
+        }
+        Ok(doc)
+    }
+
+    pub fn set_edit(
+        &mut self,
+        id: &str,
+        revision: u64,
+        mut next: Document,
+    ) -> Result<PdfState, String> {
+        let current = self.pdf(id, revision)?;
+        let history = self.history.entry(id.to_owned()).or_default();
+        self.next_revision += 1;
+        next.revision = self.next_revision;
+        history.push(&current);
+        let state = history.state(&next);
+        self.entries.insert(id.to_owned(), Arc::new(next));
+        Ok(state)
+    }
+
+    pub fn travel(&mut self, id: &str, revision: u64, redo: bool) -> Result<PdfState, String> {
+        let current = self.pdf(id, revision)?;
+        let history = self.history.get_mut(id).ok_or("No PDF edit history.")?;
+        let next = history.travel(&current, redo)?;
+        let state = history.state(&next);
+        self.entries.insert(id.to_owned(), next);
+        Ok(state)
+    }
+
+    pub fn save_pdf(
+        &mut self,
+        id: &str,
+        revision: u64,
+        path: &Path,
+        confirmed: &OutputState,
+    ) -> Result<PdfState, String> {
+        let current = self.pdf(id, revision)?;
+        self.check_destination(path)?;
+        let bytes = std::fs::read(current.source()).map_err(|_| "Cannot read edited snapshot.")?;
+        save_atomic(path, &bytes, confirmed)?;
+        let history = self.history.entry(id.to_owned()).or_default();
+        history.saved(revision);
+        Ok(history.state(&current))
+    }
     pub fn rebind_saved_markdown(&mut self, id: &str, path: PathBuf) {
         if let Some(doc) = self.entries.get_mut(id) {
             if doc.kind == Kind::Markdown {
@@ -116,7 +172,11 @@ impl Documents {
             let path = destination
                 .canonicalize()
                 .map_err(|_| "Cannot resolve the destination.")?;
-            if self.entries.values().any(|d| d.origin == path) {
+            if self
+                .entries
+                .values()
+                .any(|d| d.origin == path || d.protected_inputs.contains(&path))
+            {
                 return Err("Choose a separate file to preserve the open original.".into());
             }
         }
@@ -153,12 +213,19 @@ pub fn snapshot(path: &Path) -> Result<(Document, Option<String>), String> {
         .map_err(|_| "Cannot create a local session.")?;
     let mut doc = Document {
         name,
+        protected_inputs: if kind == Kind::Pdf {
+            Arc::new(BTreeSet::from([origin.clone()]))
+        } else {
+            Arc::default()
+        },
         origin,
         kind,
         folder: Arc::new(folder),
         viewer: Arc::default(),
         asset_root: None,
         pages: 0,
+        revision: 0,
+        bytes: info.len(),
     };
     let file = File::open(&doc.origin).map_err(|_| "Cannot open the selected file.")?;
     let mut bounded = file.take(limit + 1);
@@ -176,9 +243,9 @@ pub fn snapshot(path: &Path) -> Result<(Document, Option<String>), String> {
         {
             let mut copy = File::create(doc.folder.path().join("source.pdf"))
                 .map_err(|_| "Cannot store a local snapshot.")?;
-            if io::copy(&mut bounded, &mut copy).map_err(|_| "Cannot copy the selected PDF.")?
-                > limit
-            {
+            doc.bytes =
+                io::copy(&mut bounded, &mut copy).map_err(|_| "Cannot copy the selected PDF.")?;
+            if doc.bytes > limit {
                 return Err("PDF exceeds 50 MiB.".into());
             }
         }
@@ -195,6 +262,15 @@ pub fn snapshot(path: &Path) -> Result<(Document, Option<String>), String> {
 
 impl Document {
     fn engine(&self, operation: &str, index: usize, limit: u64) -> Result<Vec<u8>, String> {
+        self.engine_args(operation, &[OsString::from(index.to_string())], limit)
+    }
+
+    fn engine_args(
+        &self,
+        operation: &str,
+        args: &[OsString],
+        limit: u64,
+    ) -> Result<Vec<u8>, String> {
         if self.kind != Kind::Pdf {
             return Err("This command needs a PDF.".into());
         }
@@ -204,7 +280,7 @@ impl Document {
             .args(["1", operation])
             .arg(self.folder.path().join("source.pdf"))
             .arg(output.path())
-            .arg(index.to_string())
+            .args(args)
             .current_dir(self.folder.path())
             .stdin(Stdio::null())
             .stdout(Stdio::null())
@@ -219,6 +295,14 @@ impl Document {
                 Ok(Some(status)) if status.success() => break,
                 Ok(Some(status)) if status.code() == Some(3) => {
                     return Err("Encrypted PDFs are unsupported.".into())
+                }
+                Ok(Some(status)) if status.code() == Some(4) => {
+                    return Err("Forms and signed PDFs are read-only in the page editor.".into())
+                }
+                Ok(Some(status)) if status.code() == Some(5) => {
+                    return Err(
+                        "This edit cannot preserve all catalog or navigation features.".into(),
+                    )
                 }
                 Ok(Some(_)) => {
                     return Err(
@@ -241,6 +325,48 @@ impl Document {
             return Err("The adapter output exceeded its bounds or was empty.".into());
         }
         Ok(bytes)
+    }
+    fn source(&self) -> PathBuf {
+        self.folder.path().join("source.pdf")
+    }
+
+    pub fn archived(&self) -> Arc<Document> {
+        Arc::new(Document {
+            viewer: Arc::default(),
+            ..self.clone()
+        })
+    }
+
+    pub fn edited(&self, edit: Edit, other: Option<&Document>) -> Result<Document, String> {
+        if other.is_some_and(|d| d.kind != Kind::Pdf) {
+            return Err("Select a PDF to merge.".into());
+        }
+        let pages = edit.output_pages(self.pages, other.map(|d| d.pages))?;
+        let mut request = NamedTempFile::new_in(self.folder.path())
+            .map_err(|_| "Cannot allocate edit request.")?;
+        serde_json::to_writer(request.as_file_mut(), &edit)
+            .map_err(|_| "Cannot write edit request.")?;
+        let mut args = vec![OsStr::to_os_string(request.path().as_os_str())];
+        let mut protected_inputs = self.protected_inputs.clone();
+        if let Some(doc) = other {
+            Arc::make_mut(&mut protected_inputs).extend(doc.protected_inputs.iter().cloned());
+            args.push(doc.source().into_os_string());
+        }
+        let bytes = self.engine_args("edit", &args, MAX_PDF)?;
+        let folder = tempfile::Builder::new()
+            .prefix("azeo-edit-")
+            .tempdir()
+            .map_err(|_| "Cannot allocate edited snapshot.")?;
+        std::fs::write(folder.path().join("source.pdf"), &bytes)
+            .map_err(|_| "Cannot store edited snapshot.")?;
+        Ok(Document {
+            protected_inputs,
+            pages,
+            bytes: bytes.len() as u64,
+            folder: Arc::new(folder),
+            viewer: Arc::default(),
+            ..self.clone()
+        })
     }
     pub fn render(&self, index: usize) -> Result<Vec<u8>, String> {
         if index >= self.pages {
@@ -300,6 +426,58 @@ pub fn save_atomic(path: &Path, bytes: &[u8], confirmed: &OutputState) -> Result
 mod tests {
     use super::*;
     use std::fs;
+
+    #[test]
+    fn revision_conflicts_history_limits_and_preserved_merge_inputs() {
+        let directory = tempfile::tempdir().unwrap();
+        let original = directory.path().join("original.pdf");
+        let secondary = directory.path().join("secondary.pdf");
+        fs::write(&original, b"original").unwrap();
+        fs::write(&secondary, b"secondary").unwrap();
+        let folder = tempfile::tempdir().unwrap();
+        fs::write(folder.path().join("source.pdf"), b"accepted snapshot").unwrap();
+        let doc = Document {
+            name: "original.pdf".into(),
+            kind: Kind::Pdf,
+            pages: 1,
+            origin: original.canonicalize().unwrap(),
+            protected_inputs: Arc::new(BTreeSet::from([secondary.canonicalize().unwrap()])),
+            folder: Arc::new(folder),
+            viewer: Arc::default(),
+            asset_root: None,
+            bytes: 50 * 1024 * 1024,
+            revision: 0,
+        };
+        let mut store = Documents::default();
+        let id = store.insert(doc.clone(), None).unwrap().id;
+        let mut revision = 0;
+        for _ in 0..5 {
+            revision = store.set_edit(&id, revision, doc.clone()).unwrap().revision;
+        }
+        assert!(store.set_edit(&id, 0, doc.clone()).is_err());
+        assert!(store.check_destination(&secondary).is_err());
+        let copy = directory.path().join("copy.pdf");
+        assert!(store
+            .save_pdf(
+                &id,
+                revision,
+                &original,
+                &OutputState::inspect(&original).unwrap()
+            )
+            .is_err());
+        let saved = store
+            .save_pdf(&id, revision, &copy, &OutputState::inspect(&copy).unwrap())
+            .unwrap();
+        assert!(!saved.pdf_dirty);
+        assert_eq!(fs::read(&copy).unwrap(), b"accepted snapshot");
+        let earlier = store.travel(&id, revision, false).unwrap();
+        assert!(earlier.pdf_dirty && earlier.can_redo_pdf);
+        let oldest = store.travel(&id, earlier.revision, false).unwrap();
+        assert!(!oldest.can_undo_pdf);
+        let branch = store.set_edit(&id, oldest.revision, doc).unwrap();
+        assert!(!branch.can_redo_pdf);
+        assert_eq!(fs::read(original).unwrap(), b"original");
+    }
 
     #[test]
     fn markdown_sessions_preserve_sources_and_limit_tabs() {

@@ -9,7 +9,7 @@ Each milestone is a target, not a completed release. Versions use SemVer; 0.x ma
 | 0.3 | Native shell Tauri, React design system, menus/dialogs, tabs | macOS ARM64 development build and native smoke exercised. Windows gate pending. [Evidence](evidence/milestone-0.3.md) |
 | 0.4 | PDF selectable text, thumbnails, outline, search, tile cache | Native macOS selection, search, outline, thumbnails and viewport tiles exercised. Rotated glyph bounds and 100-page navigation measured. [Evidence](evidence/milestone-0.4.md) |
 | 0.5 | Markdown source/split/WYSIWYG AST, assets/math/tables | Native macOS source/split/visual edits, PNG containment, math, tables, undo and exact Save As bytes exercised. [Evidence](evidence/milestone-0.5.md) |
-| 0.6 | PDF annotation and organize, merge/split/crop/rotate | In progress. Local edit API checked by independent reopen and render. Native editing, atomic Save As and undo integration pending. [Evidence](evidence/milestone-0.6.md) |
+| 0.6 | PDF annotation and organize, merge/split/crop/rotate | macOS native editing, atomic Save As, undo/redo and independent output reopen exercised. [Evidence](evidence/milestone-0.6.md) |
 | 0.7 | Worker isolation, job scheduler, cancellation/recovery | crash/timeout/resource/permission tests |
 | 0.8 | Native extraction/layout, Docling adapter | independent labeled corpus, provenance coverage |
 | 0.9 | Raster/vector figures, captions, attachment metadata | region recall and visual comparison |
@@ -36,4 +36,4 @@ Each milestone is a target, not a completed release. Versions use SemVer; 0.x ma
 
 ## Next Codex sprint
 
-0.3 has a macOS development bundle. The Windows build, native smoke, keyboard and DPI gates remain pending. The 0.4 viewer has native macOS evidence. The 0.5 native Markdown editor has macOS roundtrip evidence. 0.6 is in progress. The page-edit adapter and local API are exercised. Native editing and undo are next. The 0.2 work is unreleased. Its worker boundary and rollback procedure are recorded in the [native document model decision](decisions/0001-native-document-model.md).
+0.3 has a macOS development bundle. The Windows build, native smoke, keyboard and DPI gates remain pending. The 0.4 viewer has native macOS evidence. The 0.5 native Markdown editor has macOS roundtrip evidence. 0.6 has macOS native editing and output-reopen evidence. Next is 0.7 for worker isolation, scheduling, cancellation and recovery. The 0.2 work is unreleased. Its worker boundary and rollback procedure are recorded in the [native document model decision](decisions/0001-native-document-model.md).

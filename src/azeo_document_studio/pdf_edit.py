@@ -13,6 +13,14 @@ from .document_model import Box, PageGeometry
 from .native_pdf import MAX_BYTES, MAX_PAGES, inspect
 
 
+class ReadOnlyPdf(ValueError):
+    """An editable copy would invalidate a form or signature."""
+
+
+class UnsupportedCatalog(ValueError):
+    """A page assembly would discard existing document structures."""
+
+
 @dataclass(frozen=True)
 class Rotate:
     page: int
@@ -65,7 +73,7 @@ def parse_edit(spec: Mapping[str, object]) -> Edit:
 def _editable(data: bytes) -> PdfReader:
     reader = inspect(data)
     if "/Perms" in reader.root_object or "/AcroForm" in reader.root_object:
-        raise ValueError("Forms and signed PDFs are read-only in the page editor")
+        raise ReadOnlyPdf("Forms and signed PDFs are read-only in the page editor")
     for page in reader.pages:
         if "/Annots" not in page:
             continue
@@ -77,7 +85,7 @@ def _editable(data: bytes) -> PdfReader:
             if not isinstance(ann, DictionaryObject):
                 raise ValueError("Invalid PDF annotation")
             if ann.get("/Subtype") == "/Widget" or ann.get("/FT") == "/Sig":
-                raise ValueError("Forms and signed PDFs are read-only in the page editor")
+                raise ReadOnlyPdf("Forms and signed PDFs are read-only in the page editor")
     return reader
 
 
@@ -87,7 +95,7 @@ def _assembly_catalog(reader: PdfReader) -> None:
     handled = {"/Type", "/Pages", "/Outlines", "/PageMode", "/PageLayout", "/Lang",
                "/ViewerPreferences", "/Metadata", "/Version"}
     if reader.root_object.keys() - handled:
-        raise ValueError("This PDF contains catalog features the page organizer cannot preserve")
+        raise UnsupportedCatalog("This PDF contains catalog features the page organizer cannot preserve")
     if "/Outlines" in reader.root_object:
         # append() imports navigable local destinations. Refuse unsupported actions.
         pending = list(reader.outline)
@@ -102,7 +110,7 @@ def _assembly_catalog(reader: PdfReader) -> None:
             else:
                 target = reader.get_destination_page_number(item)
                 if target is None or target < 0:
-                    raise ValueError("The organizer requires local bookmark destinations")
+                    raise UnsupportedCatalog("The organizer requires local bookmark destinations")
 
 
 def _original_rect(page: PageObject, rect: Box, note: bool = False) -> RectangleObject:
@@ -130,65 +138,89 @@ class _Output(BytesIO):
         return super().write(data)
 
 
+def _selection(reader: PdfReader, indices: tuple[int, ...]) -> PdfWriter:
+    if (not indices or len(indices) > MAX_PAGES
+            or any(type(i) is not int or not 0 <= i < len(reader.pages) for i in indices)):
+        raise ValueError("Choose existing pages in output order")
+    _assembly_catalog(reader)
+    writer = PdfWriter()
+    writer.pdf_header = reader.pdf_header
+    writer.append(reader, pages=list(indices), import_outline=True)
+    # add_metadata coerces PDF names such as /Trapped into strings.
+    # Clone the Info dictionary with its original PDF scalar and reference types.
+    if "/Info" in reader.trailer:
+        writer._info = reader.trailer["/Info"].clone(writer)
+    else:
+        writer._info = None
+    for key in ("/PageMode", "/PageLayout", "/Lang", "/ViewerPreferences", "/Metadata", "/Version"):
+        if key in reader.root_object:
+            writer.root_object[NameObject(key)] = reader.root_object.raw_get(key).clone(writer)
+    return writer
+
+
+def _written(writer: PdfWriter) -> bytes:
+    output = _Output()
+    writer.write(output)
+    return output.getvalue()
+
+
+def manipulate(data: bytes, indices: list[int], rotation: int = 0) -> bytes:
+    """The browser organize contract allows repeated pages and a common rotation."""
+    if rotation not in (0, 90, 180, 270):
+        raise ValueError("Invalid page rotation")
+    writer = _selection(_editable(data), tuple(indices))
+    if rotation:
+        for page in writer.pages:
+            page.rotate(rotation)
+    return _written(writer)
+
+
+def _edit_page(writer: PdfWriter, edit: Rotate | RegionEdit) -> None:
+    if type(edit.page) is not int or not 0 <= edit.page < len(writer.pages):
+        raise ValueError("Page is outside the document")
+    page = writer.pages[edit.page]
+    if isinstance(edit, Rotate):
+        if edit.degrees not in (-90, 90, 180, 270):
+            raise ValueError("Rotation must be a quarter turn")
+        page.rotate(edit.degrees)
+    else:
+        rect = _original_rect(page, edit.rect, note=edit.kind == "note")
+        if len(edit.text) > 4096:
+            raise ValueError("Annotation exceeds 4096 characters")
+        if edit.kind == "crop":
+            page.cropbox = rect
+        elif edit.kind == "note":
+            if not edit.text.strip():
+                raise ValueError("Enter a note")
+            writer.add_annotation(edit.page, Text(rect=rect, text=edit.text, flags=4))
+        elif edit.kind == "highlight":
+            x0, y0, x1, y1 = rect
+            quad = ArrayObject(FloatObject(v) for v in (x0, y1, x1, y1, x0, y0, x1, y0))
+            mark = Highlight(rect=rect, quad_points=quad, highlight_color="FFCF32", printing=True)
+            if edit.text:
+                mark[NameObject("/Contents")] = TextStringObject(edit.text)
+            writer.add_annotation(edit.page, mark)
+        else:
+            raise ValueError("Unknown region edit")
+
+
 def apply_edit(data: bytes, edit: Edit, additional: bytes | None = None) -> bytes:
     reader = _editable(data)
     if additional is not None and not isinstance(edit, Merge):
         raise ValueError("Only merge accepts a second document")
     if isinstance(edit, Arrange):
-        indices = edit.pages
-        if (not indices or len(indices) > MAX_PAGES or len(indices) != len(set(indices))
-                or any(type(i) is not int or not 0 <= i < len(reader.pages) for i in indices)):
-            raise ValueError("Choose distinct existing pages in output order")
-        _assembly_catalog(reader)
-        writer = PdfWriter()
-        writer.pdf_header = reader.pdf_header
-        writer.append(reader, pages=list(indices), import_outline=True)
-        # add_metadata coerces PDF names such as /Trapped into strings.
-        # Clone the Info dictionary with its original PDF scalar and reference types.
-        if "/Info" in reader.trailer:
-            writer._info = reader.trailer["/Info"].clone(writer)
-        else:
-            writer._info = None
-        for key in ("/PageMode", "/PageLayout", "/Lang", "/ViewerPreferences", "/Metadata", "/Version"):
-            if key in reader.root_object:
-                writer.root_object[NameObject(key)] = reader.root_object.raw_get(key).clone(writer)
+        if len(edit.pages) != len(set(edit.pages)):
+            raise ValueError("Choose distinct pages")
+        return _written(_selection(reader, edit.pages))
+    writer = PdfWriter(clone_from=reader)
+    if isinstance(edit, Merge):
+        if additional is None:
+            raise ValueError("Select a second open PDF")
+        second = _editable(additional)
+        if len(reader.pages) + len(second.pages) > MAX_PAGES:
+            raise ValueError("Combined PDF exceeds 100 pages")
+        _assembly_catalog(second)
+        writer.append(second, import_outline=True)
     else:
-        writer = PdfWriter(clone_from=reader)
-        if isinstance(edit, Merge):
-            if additional is None:
-                raise ValueError("Select a second open PDF")
-            second = _editable(additional)
-            if len(reader.pages) + len(second.pages) > MAX_PAGES:
-                raise ValueError("Combined PDF exceeds 100 pages")
-            _assembly_catalog(second)
-            writer.append(second, import_outline=True)
-        else:
-            if type(edit.page) is not int or not 0 <= edit.page < len(reader.pages):
-                raise ValueError("Page is outside the document")
-            page = writer.pages[edit.page]
-            if isinstance(edit, Rotate):
-                if edit.degrees not in (-90, 90, 180, 270):
-                    raise ValueError("Rotation must be a quarter turn")
-                page.rotate(edit.degrees)
-            else:
-                rect = _original_rect(page, edit.rect, note=edit.kind == "note")
-                if len(edit.text) > 4096:
-                    raise ValueError("Annotation exceeds 4096 characters")
-                if edit.kind == "crop":
-                    page.cropbox = rect
-                elif edit.kind == "note":
-                    if not edit.text.strip():
-                        raise ValueError("Enter a note")
-                    writer.add_annotation(edit.page, Text(rect=rect, text=edit.text, flags=4))
-                elif edit.kind == "highlight":
-                    x0, y0, x1, y1 = rect
-                    quad = ArrayObject(FloatObject(v) for v in (x0, y1, x1, y1, x0, y0, x1, y0))
-                    mark = Highlight(rect=rect, quad_points=quad, highlight_color="FFCF32", printing=True)
-                    if edit.text:
-                        mark[NameObject("/Contents")] = TextStringObject(edit.text)
-                    writer.add_annotation(edit.page, mark)
-                else:
-                    raise ValueError("Unknown region edit")
-    output = _Output()
-    writer.write(output)
-    return output.getvalue()
+        _edit_page(writer, edit)
+    return _written(writer)
