@@ -7,6 +7,7 @@ from fastapi.responses import HTMLResponse, Response, JSONResponse
 from pydantic import BaseModel
 from markdown_it import MarkdownIt
 from . import core
+from .pdf_edit import Merge, apply_edit, parse_edit
 
 log=logging.getLogger(__name__)
 app=FastAPI(title='Azeo Document Studio',version='0.1.0',docs_url=None,redoc_url=None,openapi_url=None)
@@ -60,6 +61,22 @@ class PageOp(BaseModel):
     indices:list[int]; rotation:int=0
 @app.post('/api/documents/{id}/organize',dependencies=[Depends(auth)])
 def organize(id:str,op:PageOp):return Response(core.manipulate(data(id),op.indices,op.rotation),media_type='application/pdf')
+
+class PdfEditRequest(BaseModel):
+    edit: dict[str, object]
+    additional_document_id: str | None = None
+
+
+@app.post('/api/documents/{id}/edited-copy', dependencies=[Depends(auth)])
+def edited_copy(id: str, request: PdfEditRequest) -> Response:
+    edit = parse_edit(request.edit)
+    if isinstance(edit, Merge) != (request.additional_document_id is not None):
+        raise ValueError("Merge requires a second open document")
+    other = data(request.additional_document_id) if request.additional_document_id else None
+    result = apply_edit(data(id), edit, other)
+    return Response(result, media_type='application/pdf',
+                    headers={'Content-Disposition': 'attachment; filename="edited-copy.pdf"'})
+
 
 class MarkdownInput(BaseModel):
     text:str

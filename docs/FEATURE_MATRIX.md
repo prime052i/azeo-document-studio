@@ -8,11 +8,11 @@ Status: B = baseline implemented, partial or limited as described; P = planned; 
 | PDF-02 | Zoom/pan/continuous/dual/fullscreen | B | Native fit, width and 200% detail with on-demand tiles and bounded cache. Continuous/dual page and fullscreen pending. |
 | PDF-03 | Text select/copy/search | B | Native macOS selection, plain-text copy and document-wide literal search with glyph highlights. [Evidence](evidence/milestone-0.4.md) |
 | PDF-04 | Thumbnails/bookmarks/outline/layers | B | Lazy thumbnails and local outline destinations. Layer visibility and bookmark editing pending. |
-| PDF-05 | Comments, highlights, shapes, stamps | P | standard PDF annotations roundtrip |
+| PDF-05 | Comments, highlights, shapes, stamps | B | Local API writes standard text notes and highlights. Reopened and rendered on four page rotations. Native tools, shapes and stamps pending. [Evidence](evidence/milestone-0.6.md) |
 | PDF-06 | Edit existing text and images | R | licensed fonts, stream correctness, explicit limitations |
 | PDF-07 | Advanced reflow/vector object editing | R | supported subset and visual equivalence |
 | PDF-08 | Insert/delete/reorder/rotate/extract | B | API reorder/extract/rotate; UI current-page rotation only |
-| PDF-09 | Merge, split, crop, resize | P | bookmarks/forms/metadata preservation policy |
+| PDF-09 | Merge, split, crop, resize | B | Local API appends another open PDF, extracts selected pages and crops the visible area. Forms, signed inputs and unsupported assembly structures are refused. Resize and native workflow pending. |
 | PDF-10 | Watermark, header/footer, Bates | P | ranges, numbering, preview and undo |
 | PDF-11 | Compress/optimize/repair | P | quality settings and structural validation |
 | PDF-12 | Attachments/portfolios | R | safe extract, no auto execution |

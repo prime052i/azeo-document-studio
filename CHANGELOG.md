@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added a local edited-copy API for PDF notes, highlights, crop, rotate, reorder, extraction and merge. Verified annotation placement and reopened edited PDFs. [Page-edit verification](docs/evidence/milestone-0.6.md)
+
 - Added native Markdown split and visual modes, source-mapped edits and undo/redo. Tables, equations and local PNG references can be edited and saved as UTF-8. [Authoring verification](docs/evidence/milestone-0.5.md)
 
 - Added native PDF selection, search highlights, outline navigation, thumbnails and viewport tiles. Measured first visits and cache revisits on a 100-page document. [Viewer verification](docs/evidence/milestone-0.4.md)
