@@ -99,6 +99,9 @@ def remove(app: Path) -> None:
         # Stop new submissions while checking for outstanding work.
         command("/usr/sbin/lpadmin", "-p", QUEUE, "-o", "printer-is-accepting-jobs=false")
         try:
+            # A macOS application may have already completed a no-hold job.
+            # Give its retained document a final capture before retiring the queue.
+            command(str(app / "Contents/MacOS/azeo-print-capture"), QUEUE, str(INBOX))
             if command("/usr/bin/lpstat", "-o", QUEUE).stdout.strip():
                 raise ValueError("Pending print jobs must finish or be cancelled by their owner")
             command("/usr/sbin/lpadmin", "-x", QUEUE)
