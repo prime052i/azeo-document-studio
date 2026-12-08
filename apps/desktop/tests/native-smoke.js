@@ -77,6 +77,16 @@
       return;
     }
     expect(document.activeElement === pdf, "active PDF tab receives keyboard focus");
+    if (pdf.textContent.includes("Layout study.pdf")) {
+      const option = [...document.querySelectorAll(".tools label")].find(label => label.textContent.includes("Include reading order"));
+      expect(option, "frozen worker advertises its layout capability");
+      option.querySelector("input").click();
+      await invoke("smoke_select_export");
+      $(".tools button:last-child").click();
+      await until(() => $("footer [role=status]").textContent === "Saved Calibration.zip", "layout package export");
+      await invoke("smoke_result", {passed:true, detail:"Native layout profile selected and exported"});
+      return;
+    }
     if (pdf.textContent.includes("100 pages.pdf")) {
       const cold = [], warm = [];
       const indices = [1, 20, 39, 59, 79, 99, 80, 60, 40, 19];

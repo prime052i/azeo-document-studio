@@ -8,7 +8,7 @@ from zipfile import ZipFile
 from playwright.sync_api import expect, sync_playwright
 
 
-def check_export(port: int = 8765) -> None:
+def check_export(port: int = 8765, layout: bool = False) -> None:
     url = f"http://127.0.0.1:{port}"
     with ZipFile(Path(__file__).parent / "fixtures" / "native-map-0.1.zip") as old:
         pdf = old.read("source.pdf")
@@ -24,6 +24,8 @@ def check_export(port: int = 8765) -> None:
         expect(page.locator("#status")).to_contain_text("Extraction complete")
         page.get_by_role("button", name="Preview").click()
         page.locator("article td").filter(has_text="-0.82").wait_for()
+        if layout:
+            page.locator("#fmt").select_option("layout-md")
         with page.expect_download() as event:
             page.get_by_role("button", name="Export", exact=True).click()
         exported = Path(tmp) / event.value.suggested_filename
@@ -34,6 +36,11 @@ def check_export(port: int = 8765) -> None:
             assert len(model["pages"]) == 3
             assert model["pages"][0]["geometry"]["rotation"] == 90
             assert archive.read("document.md").decode() == page.locator("#editor").input_value()
+            if layout:
+                record = json.loads(archive.read("native-layout.json"))
+                text = archive.read(record["markdown_path"]).decode()
+                page_two = record["pages"][1]
+                assert [text[slice(*b["markdown_range"])] for b in page_two["blocks"]] == ["Café -0.82"] * 2
         page.get_by_role("button", name="Close PDF").click()
         expect(page.locator("#status")).to_have_text("PDF closed")
         print("Chrome", browser.version, "PASS open, render, extract, preview table, download ZIP, verify map and close")
@@ -41,4 +48,4 @@ def check_export(port: int = 8765) -> None:
 
 
 if __name__ == "__main__":
-    check_export(int(sys.argv[1]) if len(sys.argv) > 1 else 8765)
+    check_export(int(sys.argv[1]) if len(sys.argv) > 1 else 8765, "--layout" in sys.argv[2:])

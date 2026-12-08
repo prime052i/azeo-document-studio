@@ -33,3 +33,7 @@ The shell embeds its compiled React assets. The PDF adapter is a sibling executa
 ## Verification
 
 Build the adapter and frontend first. Run `cargo test --locked --features custom-protocol` in `src-tauri` for host file and session checks. An opt-in `native-smoke` feature drives a real webview with synthetic documents. The feature exists only in test builds. The manual desktop CI workflow contains the OS-specific commands. [Milestone evidence](../../docs/evidence/milestone-0.3.md) · [Manual workflow](../../.github/workflows/desktop.yml)
+
+## Build the optional Docling profile
+
+In the project environment install `python -m pip install -e ".[desktop-build,layout]"`. From the repository root run `python apps/desktop/engine/build.py --layout` and rebuild the shell. Open a PDF and select **Include reading order**, then export the Markdown package. The checkbox appears when the worker reports the installed provider. The ordinary engine build excludes the optional packages. The layout profile uses local native text and requires no model download. [Verification and supported layouts](../../docs/evidence/milestone-0.8.md)

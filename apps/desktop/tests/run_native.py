@@ -43,6 +43,14 @@ def main() -> None:
                 canvas.drawString(72, 720, f"Navigation benchmark page {i+1}")
                 canvas.showPage()
             canvas.save()
+        layout_run = "--layout" in sys.argv[2:]
+        if layout_run:
+            pdf = work / "Layout study.pdf"
+            canvas = Canvas(str(pdf), pagesize=(420, 360), invariant=True)
+            for row in range(3):
+                canvas.drawString(244, 280 - row * 32, f"Channel {row+1}")
+                canvas.drawString(28, 280 - row * 32, f"Measurement {row+1}")
+            canvas.save()
         edit_run = "--pdf-edits" in sys.argv[2:]
         first = notes
         if edit_run:
@@ -79,6 +87,17 @@ def main() -> None:
         if capture:
             shutil.copyfile(work / "editor.png", capture)
         if benchmark:
+            return
+        if layout_run:
+            with ZipFile(work / "Calibration.zip") as package:
+                assert package.read("source.pdf") == pdf_source
+                model = json.loads(package.read("native-layout.json"))
+                text = package.read(model["markdown_path"]).decode()
+                page = model["pages"][0]
+                assert page["method"] == "two_columns"
+                lines = [text[slice(*b["markdown_range"])] for b in page["blocks"]]
+                assert lines == ["Measurement 1", "Measurement 2", "Measurement 3",
+                                 "Channel 1", "Channel 2", "Channel 3"]
             return
         if edit_run:
             import pypdfium2 as pdfium

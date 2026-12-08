@@ -32,7 +32,9 @@ async def invalid(request,exc):return JSONResponse({'detail':str(exc)},status_co
 
 @app.get('/',response_class=HTMLResponse)
 def home():
-    return HTMLResponse((WEB/'index.html').read_text().replace('__SESSION_TOKEN__',TOKEN),headers={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'"})
+    from .docling_layout import available
+    layout_choice = '<option value="layout-md">Markdown package with native reading order</option>' if available() else ""
+    return HTMLResponse((WEB/'index.html').read_text().replace('__SESSION_TOKEN__',TOKEN).replace('__LAYOUT_OPTION__', layout_choice),headers={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'"})
 
 @app.post('/api/documents',dependencies=[Depends(auth)])
 def upload(file:UploadFile=File(...)):

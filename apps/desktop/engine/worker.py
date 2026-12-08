@@ -7,6 +7,7 @@ from typing import BinaryIO
 
 import pypdfium2 as pdfium
 
+from azeo_document_studio.docling_layout import available as layout_available
 from azeo_document_studio.markdown_package import write_package
 from azeo_document_studio.native_pdf import MAX_BYTES, extract_document, inspect
 from azeo_document_studio.pdf_edit import ReadOnlyPdf, UnsupportedCatalog, apply_edit, parse_edit
@@ -76,10 +77,12 @@ def run(arguments: list[str]) -> None:
     destination, page_number = options
     if operation == "inspect":
         output = str(len(inspect(data).pages)).encode("ascii")
+    elif operation == "inspect-info":
+        output = json.dumps({"pages": len(inspect(data).pages), "layout": layout_available()}).encode("ascii")
     elif operation == "render":
         output = render(data, int(page_number))
-    elif operation == "export":
-        output = write_package(data, extract_document(data), render)
+    elif operation in {"export", "export-layout"}:
+        output = write_package(data, extract_document(data), render, layout=operation == "export-layout")
     else:
         raise ValueError("Unknown desktop operation")
     Path(destination).write_bytes(output)

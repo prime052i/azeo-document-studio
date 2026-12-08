@@ -7,7 +7,7 @@ import tempfile
 from zipfile import ZipFile
 
 
-def check(executable: Path) -> None:
+def check(executable: Path, layout: bool = False) -> None:
     fixture = Path(__file__).resolve().parents[3] / "tests/fixtures/native-map-0.1.zip"
     with ZipFile(fixture) as old, tempfile.TemporaryDirectory() as tmp:
         pdf = Path(tmp) / "fixture.pdf"
@@ -25,6 +25,16 @@ def check(executable: Path) -> None:
             assert exported.read("source.pdf") == old.read("source.pdf")
             model = json.loads(exported.read("document-model.json"))
             assert len(model["pages"]) == 3 and model["schema_version"] == "1.0.0"
+        if layout:
+            subprocess.run([str(executable), "1", "export-layout", str(pdf), str(result), "0"],
+                           check=True, timeout=120, cwd=tmp)
+            with ZipFile(result) as exported:
+                model = json.loads(exported.read("native-layout.json"))
+                assert model["pages"][0]["method"] == "source_order"
+                text = exported.read(model["markdown_path"]).decode()
+                page = model["pages"][1]
+                assert [text[slice(*block["markdown_range"])] for block in page["blocks"]] == ["Café -0.82"] * 2
+            print("Packaged layout export preserved rotated-page fallback and repeated source text")
         request = Path(tmp) / "edit.json"
         request.write_text('{"kind":"arrange","pages":[1,0]}', encoding="utf-8")
         subprocess.run([str(executable), "1", "edit", str(pdf), str(result), str(request)],
@@ -37,4 +47,4 @@ def check(executable: Path) -> None:
 
 
 if __name__ == "__main__":
-    check(Path(sys.argv[1]).resolve())
+    check(Path(sys.argv[1]).resolve(), "--layout" in sys.argv[2:])

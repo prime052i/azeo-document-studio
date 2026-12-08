@@ -2,7 +2,7 @@ use crate::jobs::Job;
 use crate::pdf_history::{Edit, History, PdfState};
 use crate::viewer::{Viewer, ViewerQuery};
 use crate::worker::{private_dir, Grants, Worker};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::{
     collections::{BTreeSet, HashMap},
     ffi::{OsStr, OsString},
@@ -30,6 +30,7 @@ pub struct Opened {
     pub name: String,
     pub kind: Kind,
     pub pages: usize,
+    pub layout: bool,
     pub text: Option<String>,
 }
 
@@ -38,6 +39,7 @@ pub struct Document {
     pub name: String,
     pub kind: Kind,
     pub pages: usize,
+    pub layout: bool,
     pub origin: PathBuf,
     protected_inputs: Arc<BTreeSet<PathBuf>>,
     pub revision: u64,
@@ -87,6 +89,7 @@ impl Documents {
             name: document.name.clone(),
             kind: document.kind,
             pages: document.pages,
+            layout: document.layout,
             text,
         };
         self.entries.insert(id, Arc::new(document));
@@ -220,6 +223,7 @@ pub fn snapshot(path: &Path, job: &Job) -> Result<(Document, Option<String>), St
         viewer: Arc::default(),
         asset_root: None,
         pages: 0,
+        layout: false,
         revision: 0,
         bytes: info.len(),
     };
@@ -245,12 +249,20 @@ pub fn snapshot(path: &Path, job: &Job) -> Result<(Document, Option<String>), St
                 return Err("PDF exceeds 50 MiB.".into());
             }
         }
-        let count = doc.engine("inspect", 0, 8, job)?;
-        doc.pages = std::str::from_utf8(&count)
-            .ok()
-            .and_then(|s| s.parse().ok())
-            .filter(|n| (1..=100).contains(n))
-            .ok_or("PDF adapter returned an invalid page count.")?;
+        #[derive(Deserialize)]
+        #[serde(deny_unknown_fields)]
+        struct Info {
+            pages: usize,
+            layout: bool,
+        }
+        let bytes = doc.engine("inspect-info", 0, 128, job)?;
+        let info: Info =
+            serde_json::from_slice(&bytes).map_err(|_| "Invalid PDF adapter capabilities.")?;
+        if !(1..=100).contains(&info.pages) {
+            return Err("PDF adapter returned an invalid page count.".into());
+        }
+        doc.pages = info.pages;
+        doc.layout = info.layout;
         None
     };
     Ok((doc, text))
@@ -373,8 +385,16 @@ impl Document {
         }
         self.viewer.read(self.folder.path(), index, query)
     }
-    pub fn export(&self, job: &Job) -> Result<Vec<u8>, String> {
-        self.engine("export", 0, 130 * 1024 * 1024, job)
+    pub fn export(&self, job: &Job, layout: bool) -> Result<Vec<u8>, String> {
+        if layout && !self.layout {
+            return Err("The installed PDF adapter does not include the Docling profile.".into());
+        }
+        self.engine(
+            if layout { "export-layout" } else { "export" },
+            0,
+            130 * 1024 * 1024,
+            job,
+        )
     }
 }
 
@@ -433,6 +453,7 @@ mod tests {
             name: "original.pdf".into(),
             kind: Kind::Pdf,
             pages: 1,
+            layout: false,
             origin: original.canonicalize().unwrap(),
             protected_inputs: Arc::new(BTreeSet::from([secondary.canonicalize().unwrap()])),
             folder: Arc::new(folder),

@@ -108,7 +108,12 @@ def _json_array(items: Iterable[object]) -> Iterator[bytes]:
     yield b"]"
 
 
-def write_package(data: bytes, doc: NativeDocument, render: Callable[[bytes, int], bytes]) -> bytes:
+def write_package(data: bytes, doc: NativeDocument, render: Callable[[bytes, int], bytes],
+                  *, layout: bool = False) -> bytes:
+    projection = None
+    if layout:
+        from .docling_layout import project
+        projection = project(data, doc)
     pages = doc.legacy_pages()
     content, ranges = _write_markdown(pages)
     output = BytesIO()
@@ -150,7 +155,14 @@ def write_package(data: bytes, doc: NativeDocument, render: Callable[[bytes, int
         records = (_page_record(page, spans, asset)
                    for page, spans, asset in zip(doc.pages, ranges, assets, strict=True))
         write(model_path, chain([_json(metadata)[:-1], b',"pages":'], _json_array(records), [b"}"]))
+        profile = {}
+        if projection is not None:
+            reading_order, record = projection
+            write("reading-order.md", [reading_order.encode("utf-8")])
+            write("native-layout.json", [_json(record)])
+            profile = {"layout": {"model": "native-layout.json", "markdown": "reading-order.md"}}
         write("manifest.json", [_json({
+            **profile,
             "source_sha256": doc.source_sha256, "page_count": len(pages),
             "document_model": model_path, "schema_version": SCHEMA_VERSION,
             "quality": "baseline; not verified",

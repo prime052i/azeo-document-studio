@@ -168,10 +168,15 @@ async fn save_document(
     sessions: State<'_, Sessions>,
     id: String,
     text: Option<String>,
+    layout: Option<bool>,
     jobs: State<'_, Jobs>,
     on_job: Option<JavaScriptChannelId>,
 ) -> Result<Option<String>, String> {
     let doc = session(&sessions, &id)?;
+    let layout = layout.unwrap_or(false);
+    if layout && (doc.kind != Kind::Pdf || !doc.layout) {
+        return Err("Docling layout export is unavailable for this document.".into());
+    }
     let stem = Path::new(&doc.name)
         .file_stem()
         .unwrap_or_default()
@@ -183,7 +188,11 @@ async fn save_document(
         Kind::Pdf if text.is_none() => panel
             .set_title("Export Markdown package")
             .add_filter("Markdown package", &["zip"])
-            .set_file_name(format!("{stem}.zip")),
+            .set_file_name(if layout {
+                format!("{stem}-layout.zip")
+            } else {
+                format!("{stem}.zip")
+            }),
         Kind::Markdown
             if text
                 .as_ref()
@@ -216,7 +225,7 @@ async fn save_document(
         job.start()?;
         let bytes = match text {
             Some(value) => value.into_bytes(),
-            None => doc.export(&job)?,
+            None => doc.export(&job, layout)?,
         };
         let store = app.state::<Sessions>();
         let mut docs = store.lock().map_err(|_| "Session unavailable.")?;

@@ -12,6 +12,7 @@ import "./style.css";
 function Workspace() {
   const [tabs, setTabs] = useState<Tab[]>([]);
   const [activeId, activate] = useState("");
+  const [layoutExport, setLayoutExport] = useState(false);
   const [actions, setActions] = useState<Action[]>([]);
   const [jobId, setJobId] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
@@ -127,7 +128,7 @@ function Workspace() {
         setStatus("Closed " + target.name);
       } else if (target && (id === "save" || id === "export")) {
         setStatus(id === "save" ? "Saving Markdown…" : "Exporting Markdown package…");
-        const saved = await desktop.save(target.id, target.kind === "markdown" ? target.draft : null, setJobId);
+        const saved = await desktop.save(target.id, target.kind === "markdown" ? target.draft : null, setJobId, target.kind === "pdf" && target.layout && layoutExport);
         if (!saved) { setStatus("Save cancelled"); return; }
         if (target.kind === "markdown") change(target.id, { name: saved, text: target.draft, assetRevision:target.assetRevision+1 });
         setStatus("Saved " + saved);
@@ -165,6 +166,8 @@ function Workspace() {
       <div className="brand"><span className="brand-mark" aria-hidden="true">A</span><span>Azeo <strong>Document Studio</strong></span></div>
       {active && <div className="tools">{openButton}
         {active.pdfDirty && !active.editingPdf && <button disabled={busy} onClick={() => dispatch.current("save")}>Save edited PDF as…</button>}
+        {active.kind === "pdf" && active.layout && <label><input type="checkbox" disabled={busy}
+          checked={layoutExport} onChange={e => setLayoutExport(e.target.checked)}/> Include reading order</label>}
         <button disabled={busy} onClick={() => dispatch.current(active.kind === "pdf" ? "export" : "save")}>
           {name(active.kind === "pdf" ? "export" : "save")}</button>
       </div>}
