@@ -450,11 +450,12 @@ impl Document {
             return Err(match status.code() {
                 Some(3) => "Encrypted PDFs are unsupported.",
                 Some(4) => "Forms and signed PDFs are read-only in the page editor.",
-                Some(7) => "Object edit unavailable. Choose a supported occurrence and printable text that fits the original width.",
+                Some(7) => "Object edit unavailable. Check the selected occurrence, text and box dimensions.",
                 Some(6) => "OCR found no additional text.",
                 Some(5) => "This edit cannot preserve all catalog or navigation features.",
                 _ if operation == "sign-copy" => "Signing failed. Check the identity, passphrase and unsigned source.",
                 _ if operation == "verify-signatures" => "Cannot verify the signature structure or supplied evidence.",
+                _ if operation == "catalog" => "This document uses a layer policy outside the editable subset.",
                 _ if operation == "privacy-copy" => "Privacy export failed. Check the selected regions, passwords, document features and limits.",
                 _ if operation.starts_with("print-") => "Print preparation failed. Check page ranges, supported fonts, interactive forms and document limits.",
                 _ if operation.starts_with("import-") => {

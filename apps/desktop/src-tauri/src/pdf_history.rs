@@ -30,6 +30,23 @@ pub enum Edit {
         object_id: String,
         text: String,
     },
+    #[serde(rename = "reflow-object")]
+    ReflowObject {
+        page: usize,
+        object_id: String,
+        text: String,
+        rect: [f64; 4],
+    },
+    #[serde(rename = "rectangle-object")]
+    RectangleObject {
+        page: usize,
+        object_id: String,
+        rect: [f64; 4],
+    },
+    Layer {
+        layer_id: String,
+        visible: bool,
+    },
     #[serde(rename = "image-object")]
     ImageObject {
         page: usize,
@@ -114,10 +131,20 @@ impl Edit {
             {
                 Ok(current)
             }
-            Edit::ImageObject { object_id, .. } if object_id.len() > 100 => {
+            Edit::Layer { layer_id, .. } if layer_id.len() <= 100 => Ok(current),
+            Edit::ReflowObject {
+                object_id, text, ..
+            } if object_id.len() > 100 || text.is_empty() || text.len() > 2048 => {
+                Err("Invalid reflow request.".into())
+            }
+            Edit::ImageObject { object_id, .. } | Edit::RectangleObject { object_id, .. }
+                if object_id.len() > 100 =>
+            {
                 Err("Invalid object reference.".into())
             }
-            Edit::ImageObject { page, rect, .. }
+            Edit::ReflowObject { page, rect, .. }
+            | Edit::RectangleObject { page, rect, .. }
+            | Edit::ImageObject { page, rect, .. }
             | Edit::Crop { page, rect }
             | Edit::Highlight { page, rect, .. }
             | Edit::Note { page, rect, .. }

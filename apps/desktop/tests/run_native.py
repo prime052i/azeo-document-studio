@@ -93,6 +93,12 @@ def main() -> None:
             from form_samples import form_pages
             pdf=work/"Form sample.pdf"
             pdf.write_bytes(form_pages())
+        advanced = "--advanced" in sys.argv[2:]
+        if advanced:
+            sys.path.insert(0, str(REPO / "tests"))
+            from advanced_pdf_samples import layered
+            pdf = work / "Layered sample.pdf"
+            pdf.write_bytes(layered())
         object_run = "--objects" in sys.argv[2:]
         if object_run:
             sys.path.insert(0, str(REPO/"tests"))
@@ -198,6 +204,13 @@ def main() -> None:
         assert not leftovers, f"Native shutdown left {len(leftovers)} document or worker directories"
         if capture:
             shutil.copyfile(work / "editor.png", capture)
+        if advanced:
+            from azeo_document_studio.pdf_layers import catalog_info
+            saved = (work / "Calibration-edited.pdf").read_bytes()
+            assert catalog_info(saved)["layers"][0].visible is False
+            assert "Alpha Beta\nGamma" in PdfReader(BytesIO(saved)).pages[0].extract_text()
+            assert pdf.read_bytes() == pdf_source
+            return
         if comparison:
             assert pdf.read_bytes() == pdf_source and first.read_bytes() == revised_bytes
             return

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added bounded text reflow, isolated rectangle editing, default PDF layer visibility and read-only XFA identification. [Editing evidence](docs/evidence/milestone-0.26.md)
+
 - Added a macOS virtual PDF printer with a private per-user capture inbox. [Spooler evidence](docs/evidence/milestone-0.25.md)
 
 - Added revision comparison and a local SQLite text library with page-level search and retryable batch indexing. [Comparison and search evidence](docs/evidence/milestone-0.22.md)

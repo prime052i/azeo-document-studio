@@ -155,6 +155,9 @@ def run(arguments: list[str]) -> None:
     elif operation in {"word-semantic", "word-fixed"}:
         from azeo_document_studio.word_export import fixed_document, semantic_document
         output = fixed_document(data) if operation == "word-fixed" else semantic_document(data)
+    elif operation == "catalog":
+        from azeo_document_studio.pdf_layers import catalog_info
+        output = json.dumps(catalog_info(data), default=asdict).encode("utf-8")
     elif operation == "fields":
         from azeo_document_studio.pdf_forms import inspect_fields
         output = json.dumps([asdict(field) for field in inspect_fields(data)]).encode()

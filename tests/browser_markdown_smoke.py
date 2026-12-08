@@ -8,7 +8,7 @@ from zipfile import ZipFile
 from playwright.sync_api import expect, sync_playwright
 
 
-def check_export(port: int = 8765, layout: bool = False, ocr: bool = False, tables: bool = False, equations: bool = False, word: bool = False, excel: bool = False, slides: bool = False, office: bool = False, printing: bool = False, objects: bool = False, forms: bool = False, privacy: bool = False, signatures: bool = False, comparison: bool = False) -> None:
+def check_export(port: int = 8765, layout: bool = False, ocr: bool = False, tables: bool = False, equations: bool = False, word: bool = False, excel: bool = False, slides: bool = False, office: bool = False, printing: bool = False, objects: bool = False, forms: bool = False, privacy: bool = False, signatures: bool = False, comparison: bool = False, advanced: bool = False) -> None:
     url = f"http://127.0.0.1:{port}"
     with ZipFile(Path(__file__).parent / "fixtures" / "native-map-0.1.zip") as old:
         pdf = old.read("source.pdf")
@@ -44,6 +44,35 @@ def check_export(port: int = 8765, layout: bool = False, ocr: bool = False, tabl
         page.get_by_role("button", name="Close PDF").click()
         expect(page.locator("#status")).to_have_text("PDF closed")
         print("Chrome", browser.version, "PASS open, render, extract, preview table, download ZIP, verify map and close")
+        if advanced:
+            from advanced_pdf_samples import drawn, layered, xfa_fixture
+            from azeo_document_studio.pdf_layers import catalog_info
+            from azeo_document_studio.pdf_renderer import render
+            def open_pdf(data, name):
+                page.locator("#file").set_input_files({"name":name,"mimeType":"application/pdf","buffer":data})
+                expect(page.locator("#name")).to_have_text(name)
+            open_pdf(drawn(), "Geometry.pdf")
+            page.locator("#objectedit").click()
+            expect(page.locator("#objectpanel")).to_be_visible()
+            index = page.locator("#objectlist option").all_text_contents()
+            page.locator("#objectlist").select_option(str(next(i for i,label in enumerate(index) if "Rectangle" in label)))
+            for field, value in zip(page.locator("#objectbox input").all(),("20","60","50","80")):
+                field.fill(value)
+            with page.expect_download() as delivery:
+                page.locator("#saveobject").click()
+            assert render(delivery.value.path().read_bytes(),0) == render(drawn(rectangle=(60,80,90,80)),0)
+            page.locator("#closeobject").click()
+            open_pdf(layered(), "Layers.pdf")
+            page.locator("#layers").click()
+            with page.expect_download() as delivery:
+                page.locator("#layersave").click()
+            assert not catalog_info(delivery.value.path().read_bytes())["layers"][0].visible
+            page.locator("#layerclose").click()
+            open_pdf(xfa_fixture(), "Xfa.pdf")
+            page.locator("#layers").click()
+            expect(page.locator("#layerstatus")).to_contain_text("XFA form is read-only")
+            page.locator("#layerclose").click()
+            print("Chrome saved the edited rectangle and layer copies and reported read-only XFA")
         if comparison:
             from compare_samples import pages
             original = pages(("First", False), ("Last", False))
@@ -268,4 +297,4 @@ def check_export(port: int = 8765, layout: bool = False, ocr: bool = False, tabl
 
 
 if __name__ == "__main__":
-    check_export(int(sys.argv[1]) if len(sys.argv) > 1 else 8765, "--layout" in sys.argv[2:], "--ocr" in sys.argv[2:], "--tables" in sys.argv[2:], "--equations" in sys.argv[2:], "--word" in sys.argv[2:], "--excel" in sys.argv[2:], "--slides" in sys.argv[2:], "--office" in sys.argv[2:], "--print" in sys.argv[2:], "--objects" in sys.argv[2:], "--forms" in sys.argv[2:], "--privacy" in sys.argv[2:], "--signatures" in sys.argv[2:], "--compare" in sys.argv[2:])
+    check_export(int(sys.argv[1]) if len(sys.argv) > 1 else 8765, "--layout" in sys.argv[2:], "--ocr" in sys.argv[2:], "--tables" in sys.argv[2:], "--equations" in sys.argv[2:], "--word" in sys.argv[2:], "--excel" in sys.argv[2:], "--slides" in sys.argv[2:], "--office" in sys.argv[2:], "--print" in sys.argv[2:], "--objects" in sys.argv[2:], "--forms" in sys.argv[2:], "--privacy" in sys.argv[2:], "--signatures" in sys.argv[2:], "--compare" in sys.argv[2:], "--advanced" in sys.argv[2:])

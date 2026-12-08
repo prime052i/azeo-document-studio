@@ -122,12 +122,20 @@ async fn render_page(
     Ok(tauri::ipc::Response::new(data))
 }
 
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum CatalogSection {
+    Fields,
+    Layers,
+}
+
 #[tauri::command]
-async fn form_fields(
+async fn inspect_catalog(
     sessions: State<'_, Sessions>,
     jobs: State<'_, Jobs>,
     id: String,
     revision: u64,
+    section: CatalogSection,
 ) -> Result<tauri::ipc::Response, String> {
     let doc = sessions
         .lock()
@@ -136,13 +144,31 @@ async fn form_fields(
     let mut job = jobs.submit(None)?;
     let bytes = tauri::async_runtime::spawn_blocking(move || {
         job.start()?;
-        let result = doc.engine_args("fields", &["0".into()], 2 * 1024 * 1024, &job)?;
+        let result = doc.engine_args(
+            match section {
+                CatalogSection::Fields => "fields",
+                CatalogSection::Layers => "catalog",
+            },
+            &["0".into()],
+            2 * 1024 * 1024,
+            &job,
+        )?;
         job.publish()?;
         Ok::<_, String>(result)
     })
     .await
-    .map_err(|_| "Form inspection interrupted.")??;
+    .map_err(|_| "PDF catalog inspection interrupted.")??;
     Ok(tauri::ipc::Response::new(bytes))
+}
+
+#[tauri::command]
+async fn form_fields(
+    sessions: State<'_, Sessions>,
+    jobs: State<'_, Jobs>,
+    id: String,
+    revision: u64,
+) -> Result<tauri::ipc::Response, String> {
+    inspect_catalog(sessions, jobs, id, revision, CatalogSection::Fields).await
 }
 
 #[tauri::command]
@@ -458,6 +484,7 @@ fn main() {
             viewer_query,
             editable_objects,
             form_fields,
+            inspect_catalog,
             pdf_commands::edit_pdf,
             pdf_commands::privacy_copy,
             pdf_commands::compare_pdf,

@@ -10,6 +10,7 @@ from pypdf.annotations import Highlight, Text
 from pypdf.generic import (ArrayObject, DictionaryObject, FloatObject, NameObject,
                            RectangleObject, TextStringObject)
 
+from .pdf_layers import LayerEdit, set_visibility
 from .pdf_objects import ObjectEdit, replace_object
 from .document_model import Box, PageGeometry
 from .native_pdf import MAX_BYTES, MAX_PAGES, inspect
@@ -65,11 +66,15 @@ class ReviewEdit:
     pages: str
 
 
-Edit = FormEdit | ReviewEdit | Rotate | RegionEdit | Arrange | Merge | Recognize | ObjectEdit
+Edit = LayerEdit | FormEdit | ReviewEdit | Rotate | RegionEdit | Arrange | Merge | Recognize | ObjectEdit
 
 
 def parse_edit(spec: Mapping[str, object]) -> Edit:
     kind = spec.get("kind")
+    if kind == "layer" and set(spec) == {"kind","layer_id","visible"}:
+        if isinstance(spec["layer_id"], str) and len(spec["layer_id"]) <= 100 and type(spec["visible"]) is bool:
+            return LayerEdit(spec["layer_id"], spec["visible"])
+        raise ValueError("Invalid layer edit")
     if kind == "form" and set(spec)=={"kind","values","flatten"}:
         values=spec["values"]
         if (isinstance(values,dict) and len(values)<=256 and type(spec["flatten"]) is bool
@@ -93,14 +98,18 @@ def parse_edit(spec: Mapping[str, object]) -> Edit:
     page = spec.get("page")
     if type(page) is not int:
         raise ValueError("A valid page index is required")
-    if kind in ("text-object", "image-object"):
+    if kind in ("text-object", "image-object", "rectangle-object", "reflow-object"):
         key = spec.get("object_id")
         if not isinstance(key, str) or len(key)>100:
             raise ValueError("Choose an object on the current page")
         if kind == "text-object" and set(spec)=={"kind","page","object_id","text"} and isinstance(spec["text"],str):
             return ObjectEdit(kind, page, key, text=spec["text"])
         rect = spec.get("rect")
-        if (kind == "image-object" and set(spec)=={"kind","page","object_id","rect"} and isinstance(rect,list)
+        if (kind == "reflow-object" and set(spec) == {"kind","page","object_id","text","rect"}
+                and isinstance(spec["text"],str) and isinstance(rect,list) and len(rect)==4
+                and all(type(n) in (float,int) for n in rect)):
+            return ObjectEdit(kind, page, key, text=spec["text"], rect=tuple(rect))
+        if (kind in ("image-object","rectangle-object") and set(spec)=={"kind","page","object_id","rect"} and isinstance(rect,list)
                 and len(rect)==4 and all(type(n) in (float,int) for n in rect)):
             return ObjectEdit(kind, page, key, rect=tuple(rect))
         raise ValueError("Invalid object edit")
@@ -267,7 +276,9 @@ def apply_edit(data: bytes, edit: Edit, additional: bytes | None = None) -> byte
             raise ValueError("Choose distinct pages")
         return _written(_selection(reader, edit.pages))
     writer = PdfWriter(clone_from=reader)
-    if isinstance(edit, ObjectEdit):
+    if isinstance(edit, LayerEdit):
+        set_visibility(writer.root_object, sha256(data).hexdigest(), edit)
+    elif isinstance(edit, ObjectEdit):
         if "/StructTreeRoot" in reader.root_object:
             raise ValueError("Tagged documents require a structure-aware object editor")
         if not 0 <= edit.page < len(writer.pages):

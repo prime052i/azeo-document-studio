@@ -47,3 +47,21 @@ An OCR-enabled worker adds **Edit PDF → Recognize text**. Pick English, French
 ## Certificate signatures
 
 With Python 3.11 or later, install `python -m pip install -e ".[desktop-build,signing]"` at the repository root. Include `--signing` when running `python apps/desktop/engine/build.py`, then rebuild the shell. Open **Certificates…** to sign an unsigned, form-free PDF with a local PKCS#12 identity, or verify signatures using an optional trust root and certificate revocation list. Verification works offline. Without revocation evidence, the report shows **unknown**. [Scope and verification](../../docs/evidence/milestone-0.21.md)
+
+## macOS virtual PDF printer
+
+The macOS bundle includes a per-user CUPS capture service. After copying the bundle to Applications, install the queue from your own login session with the following command.
+
+```sh
+python3 "/Applications/Azeo Document Studio.app/Contents/Resources/printer/manage.py" install
+```
+
+Choose **Azeo Studio PDF** in the system print panel. PDFs arrive in **~/Library/Application Support/Azeo Document Studio/Print Inbox**. The service checks for jobs every ten seconds. It saves a private file for each submitted PDF document and releases the held job after delivery. Use one copy and one page per sheet. Compose page ranges or booklet layouts in Studio's print setup before submission. The helper also recovers immediately completed jobs from local CUPS retention. Keep the login session and helper active while printing. Check the inbox for a job-specific notice if delivery fails.
+
+To uninstall, run the same command with `remove` before moving the application to Trash. Existing captured PDFs stay in your inbox. [Platform evidence](../../docs/evidence/milestone-0.25.md)
+
+## Advanced PDF edits
+
+Under **Edit PDF → Edit page objects**, select an isolated text run and enable **Reflow in box** to wrap replacement text in the selected rectangle. Percentages are relative to the displayed crop. The original font and size are preserved. The editor accepts ASCII words separated by single spaces and explicit line breaks. It rejects overflow. To move or resize a supported painted rectangle, select it from the same menu and enter the new bounds.
+
+**Edit PDF → Layers and form type** shows supported optional-content groups. A checkbox changes the default visibility in the saved copy. Use undo or redo to review a change and **Save edited PDF as…** to keep it. Complex layer policies and XFA editing remain outside the supported profile. [Fidelity evidence](../../docs/evidence/milestone-0.26.md)

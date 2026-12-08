@@ -34,6 +34,7 @@ class ObjectInfo:
     bounds: Box
     text: str
     font: str
+    font_size: float = 0
 
 
 @dataclass
@@ -118,6 +119,13 @@ def inventory(page: PageObject, source_hash: str, page_index: int) -> dict[int, 
                         objects[i]=ObjectInfo(key,"image",bounds,"","")
             if tuple(args)!=(1,0,0,1,0,0):
                 state.safe=False
+        elif (op == b"re" and state.safe and not marked and text_start < 0 and len(args) == 4
+              and i > 0 and ops[i-1][1] == b"n" and i+1 < len(ops)
+              and ops[i+1][1] in {b"S", b"s", b"f", b"F", b"f*", b"B", b"B*", b"b", b"b*"}):
+            x, y, width, height = map(float, args)
+            bounds = _visible(geom, (x, y, x+width, y+height))
+            if bounds and width > 0 and height > 0:
+                objects[i] = ObjectInfo(f"{source_hash}-{page_index}-{i}", "rectangle", bounds, "", "")
         elif op == b"Tj" and state.safe and not marked and state.font and 0<state.size<=500 and len(args)==1:
             ends = [token for _,token in ops[i+1:i+3]]
             isolated_end = ends[:1] == [b"ET"] or ends == [b"T*", b"ET"]
@@ -139,7 +147,7 @@ def inventory(page: PageObject, source_hash: str, page_index: int) -> dict[int, 
             bounds=_visible(geom,(x,y+descent,x+width,y+ascent))
             if bounds:
                 key=f"{source_hash}-{page_index}-{i}"
-                objects[i]=ObjectInfo(key,"text",bounds,text,state.font)
+                objects[i]=ObjectInfo(key,"text",bounds,text,state.font,state.size)
         elif op in {b"Tr",b"Ts",b"Tc",b"Tw",b"Tz"}:
             if len(args)!=1 or args[0]!=(100 if op==b"Tz" else 0):
                 state.safe=False
@@ -162,6 +170,41 @@ def page_objects(data: bytes, index: int) -> list[ObjectInfo]:
     return list(inventory(reader.pages[index],sha256(data).hexdigest(),index).values())
 
 
+def _reflow(page: PageObject, item: ObjectInfo, edit: ObjectEdit) -> list:
+    from .pdf_edit import _original_rect
+    if edit.rect is None or not 1 <= len(edit.text) <= 2048 or any(
+        ch != "\n" and not 32 <= ord(ch) <= 126 for ch in edit.text
+    ):
+        raise ObjectEditError("Reflow accepts up to 2048 printable ASCII characters and line breaks")
+    x0, y0, x1, y1 = map(float, _original_rect(page, edit.rect))
+    measure = lambda value: pdfmetrics.stringWidth(value, item.font, item.font_size)
+    lines = []
+    for paragraph in edit.text.split("\n"):
+        if paragraph and (paragraph.strip() != paragraph or "  " in paragraph):
+            raise ObjectEditError("Use single spaces between words or explicit line breaks")
+        line = ""
+        for word in paragraph.split(" "):
+            if measure(word) > x1 - x0:
+                raise ObjectEditError("A word is wider than the reflow box")
+            candidate = line + " " + word if line else word
+            if line and measure(candidate) > x1 - x0:
+                lines.append(line)
+                line = word
+            else:
+                line = candidate
+        lines.append(line)
+    ascent, descent = pdfmetrics.getAscentDescent(item.font, item.font_size)
+    baseline = y1 - ascent
+    leading = 1.2 * item.font_size
+    if baseline - (len(lines)-1)*leading + descent < y0 - 1e-7:
+        raise ObjectEditError("Reflow text does not fit the selected box height")
+    result = []
+    for number, line in enumerate(lines):
+        result.append(([FloatObject(v) for v in (1, 0, 0, 1, x0, baseline-number*leading)], b"Tm"))
+        result.append(([ByteStringObject(line.encode("ascii"))], b"Tj"))
+    return result
+
+
 def replace_object(page: PageObject, source_hash: str, edit: ObjectEdit) -> None:
     candidates=inventory(page,source_hash,edit.page)
     selected=next(((i,item) for i,item in candidates.items() if item.id==edit.object_id),None)
@@ -176,6 +219,12 @@ def replace_object(page: PageObject, source_hash: str, edit: ObjectEdit) -> None
         if pdfmetrics.stringWidth(edit.text,item.font,1)>pdfmetrics.stringWidth(item.text,item.font,1)+1e-8:
             raise ObjectEditError("Replacement text exceeds the original advance width")
         operations[index]=([ByteStringObject(edit.text.encode("ascii"))],b"Tj")
+    elif item.kind == "text" and edit.kind == "reflow-object":
+        operations[index-1:index+1] = _reflow(page, item, edit)
+    elif item.kind == "rectangle" and edit.kind == "rectangle-object" and edit.rect is not None:
+        from .pdf_edit import _original_rect
+        x0, y0, x1, y1 = map(float, _original_rect(page, edit.rect))
+        operations[index] = ([FloatObject(v) for v in (x0, y0, x1-x0, y1-y0)], b"re")
     elif item.kind=="image" and edit.kind=="image-object" and edit.rect is not None:
         from .pdf_edit import _original_rect
         x0,y0,x1,y1=map(float,_original_rect(page,edit.rect))

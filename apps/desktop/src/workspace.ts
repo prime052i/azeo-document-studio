@@ -40,6 +40,10 @@ export const desktop = {
     const data=await invoke<ArrayBuffer>("form_fields",{id,revision});
     return JSON.parse(new TextDecoder().decode(data));
   },
+  layers: async (id: string, revision: number): Promise<{xfa:boolean;message:string;layers:{id:string;name:string;visible:boolean}[]}> => {
+    const bytes = await invoke<ArrayBuffer>("inspect_catalog",{id,revision,section:"layers"});
+    return JSON.parse(new TextDecoder().decode(bytes));
+  },
   objects: async (id: string, revision: number, index: number): Promise<EditableObject[]> => {
     const bytes = await invoke<ArrayBuffer>("editable_objects", {id,revision,index});
     return JSON.parse(new TextDecoder().decode(bytes));

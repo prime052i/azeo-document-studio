@@ -7,7 +7,7 @@ import tempfile
 from zipfile import ZipFile
 
 
-def check(executable: Path, layout: bool = False, ocr: bool = False, tables: bool = False, equations: bool = False, word: bool = False, excel: bool = False, slides: bool = False, office: bool = False, printing: bool = False, objects: bool = False, forms: bool = False, privacy: bool = False, signatures: bool = False, comparison: bool = False) -> None:
+def check(executable: Path, layout: bool = False, ocr: bool = False, tables: bool = False, equations: bool = False, word: bool = False, excel: bool = False, slides: bool = False, office: bool = False, printing: bool = False, objects: bool = False, forms: bool = False, privacy: bool = False, signatures: bool = False, comparison: bool = False, advanced: bool = False) -> None:
     fixture = Path(__file__).resolve().parents[3] / "tests/fixtures/native-map-0.1.zip"
     with ZipFile(fixture) as old, tempfile.TemporaryDirectory() as tmp:
         pdf = Path(tmp) / "fixture.pdf"
@@ -65,6 +65,31 @@ def check(executable: Path, layout: bool = False, ocr: bool = False, tables: boo
                     assert doc.tables[0].cell(0,1).text=="-0.82"
                 with ZipFile(result) as word_file:
                     assert word_file.read("customXml/azeo-source-map.xml")
+        if advanced:
+            sys.path.insert(0, str(fixture.parents[1]))
+            from advanced_pdf_samples import drawn, layered, xfa_fixture
+            from azeo_document_studio.pdf_renderer import render
+            from reportlab.pdfbase import pdfmetrics
+            def run_worker(operation, parameter):
+                subprocess.run([str(executable), "1", operation, str(pdf), str(result), str(parameter)], check=True, timeout=120)
+                return result.read_bytes()
+            pdf.write_bytes(drawn())
+            items = json.loads(run_worker("objects", "0"))
+            rect = next(i for i in items if i["kind"] == "rectangle")
+            request.write_text(json.dumps({"kind":"rectangle-object","page":0,"object_id":rect["id"],"rect":[.2,.6,.5,.8]}))
+            assert render(run_worker("edit", request),0) == render(drawn(rectangle=(60,80,90,80)),0)
+            text = next(i for i in items if i["text"] == "Old line")
+            request.write_text(json.dumps({"kind":"reflow-object","page":0,"object_id":text["id"],"text":"Alpha Beta Gamma","rect":[.1,.1,.35,.23]}))
+            y = 360 - pdfmetrics.getAscentDescent("Helvetica",12)[0]
+            assert render(run_worker("edit", request),0) == render(drawn([("Alpha Beta",30,y),("Gamma",30,y-14.4)]),0)
+            pdf.write_bytes(layered())
+            [layer] = json.loads(run_worker("catalog", "0"))["layers"]
+            request.write_text(json.dumps({"kind":"layer","layer_id":layer["id"],"visible":False}))
+            pdf.write_bytes(run_worker("edit", request))
+            assert not json.loads(run_worker("catalog","0"))["layers"][0]["visible"]
+            pdf.write_bytes(xfa_fixture())
+            assert json.loads(run_worker("catalog", "0"))["xfa"]
+            print("Packaged worker matched reflow and vector reference pixels, changed layer visibility and identified XFA")
         if comparison:
             sys.path.insert(0, str(fixture.parents[1]))
             from compare_samples import pages
@@ -184,4 +209,4 @@ def check(executable: Path, layout: bool = False, ocr: bool = False, tables: boo
 
 
 if __name__ == "__main__":
-    check(Path(sys.argv[1]).resolve(), "--layout" in sys.argv[2:], "--ocr" in sys.argv[2:], "--tables" in sys.argv[2:], "--equations" in sys.argv[2:], "--word" in sys.argv[2:], "--excel" in sys.argv[2:], "--slides" in sys.argv[2:], "--office" in sys.argv[2:], "--print" in sys.argv[2:], "--objects" in sys.argv[2:], "--forms" in sys.argv[2:], "--privacy" in sys.argv[2:], "--signatures" in sys.argv[2:], "--compare" in sys.argv[2:])
+    check(Path(sys.argv[1]).resolve(), "--layout" in sys.argv[2:], "--ocr" in sys.argv[2:], "--tables" in sys.argv[2:], "--equations" in sys.argv[2:], "--word" in sys.argv[2:], "--excel" in sys.argv[2:], "--slides" in sys.argv[2:], "--office" in sys.argv[2:], "--print" in sys.argv[2:], "--objects" in sys.argv[2:], "--forms" in sys.argv[2:], "--privacy" in sys.argv[2:], "--signatures" in sys.argv[2:], "--compare" in sys.argv[2:], "--advanced" in sys.argv[2:])

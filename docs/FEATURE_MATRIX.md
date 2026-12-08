@@ -7,10 +7,10 @@ Status: B = baseline implemented, partial or limited as described; P = planned; 
 | PDF-01 | Open/render/navigate | B | PNG pages in browser and native Mac workspace, per-tab navigation |
 | PDF-02 | Zoom/pan/continuous/dual/fullscreen | B | Native fit, width and 200% detail with on-demand tiles and bounded cache. Continuous/dual page and fullscreen pending. |
 | PDF-03 | Text select/copy/search | B | Native macOS selection, plain-text copy and document-wide literal search with glyph highlights. [Evidence](evidence/milestone-0.4.md) |
-| PDF-04 | Thumbnails/bookmarks/outline/layers | B | Lazy thumbnails and local outline destinations. Layer visibility and bookmark editing pending. |
+| PDF-04 | Thumbnails/bookmarks/outline/layers | B | Lazy thumbnails and local outline destinations. Simple default layer visibility is editable. Bookmark editing remains pending. |
 | PDF-05 | Comments, highlights, shapes, stamps | B | Native editor and local API write standard text notes and highlights. Reopened and rendered on four page rotations. Standard stamps with visible appearances are available. Shape authoring remains pending. [Evidence](evidence/milestone-0.6.md) |
 | PDF-06 | Edit existing text and images | B | Replace an isolated ASCII text run within its original standard-font width or move and resize one image placement. Clipped or unsupported content stays read-only. [Evidence](evidence/milestone-0.18.md) |
-| PDF-07 | Advanced reflow/vector object editing | R | supported subset and visual equivalence |
+| PDF-07 | Advanced reflow/vector object editing | B | Wrap supported text into a user-selected box and move or resize isolated painted rectangles. Independent reference pixels matched on the tested pages. [Evidence](evidence/milestone-0.26.md) |
 | PDF-08 | Insert/delete/reorder/rotate/extract | B | Native rotate, reorder and extract with revision history and Save As. Browser supports current-page rotation. |
 | PDF-09 | Merge, split, crop, resize | B | Native and API workflows append another open PDF, extract selected pages and crop the visible area. Protected forms/signatures and unsupported assembly structures are refused. Resize pending. |
 | PDF-10 | Watermark, header/footer, Bates | B | Page-range watermark annotation with an explicit appearance. Header, footer and Bates numbering remain open. |
@@ -18,7 +18,7 @@ Status: B = baseline implemented, partial or limited as described; P = planned; 
 | PDF-12 | Attachments/portfolios | R | safe extract, no auto execution |
 | PDF-13 | Links/actions/bookmark author | P | no dangerous actions by default |
 | PDF-14 | AcroForms fill/author/flatten | B | Fill supported single-line AcroForm text widgets and flatten their appearances into page contents. Authoring, other field types and data import/export remain open. [Evidence](evidence/milestone-0.19.md) |
-| PDF-15 | XFA and complex interactive forms | R | supported subset; no arbitrary scripts |
+| PDF-15 | XFA and complex interactive forms | R | XFA presence is identified without opening packet streams. Dynamic rendering and authoring remain outside the supported profile. |
 | PDF-16 | OCR/searchable PDF | B | Optional local English, French and German selection, searchable copies and per-word position/confidence. Mixed pages, existing text and rotation exercised. Handwriting and general accuracy qualification pending. [Evidence](evidence/milestone-0.10.md) |
 | PDF-17 | Encryption/password/permissions | B | Create an AES-256 revision 6 protected copy with distinct user/owner passwords and print/copy permissions. Opening encrypted inputs in the workspace remains pending. |
 | PDF-18 | True permanent redaction/sanitize | B | Burn selected rectangles into displayed pixels and rebuild all pages. Output drops searchable text, metadata from the input, attachments and interactive objects. [Evidence](evidence/milestone-0.20.md) |

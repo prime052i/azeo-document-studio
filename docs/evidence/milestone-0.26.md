@@ -1,0 +1,16 @@
+# 0.26 PDF reflow, vector and layer editing
+
+Support a bounded text reflow and geometric editing subset through the existing revision-bound editor. Exercise original and edited copies, independent text extraction and a pixel comparison. Inspect PDF optional-content groups conservatively and preserve unsupported group policies. Identify XFA documents without evaluating packet content. Preserve original files and reject unsupported edits.
+
+## Supported subset and rollback
+
+The editor can replace a single, unrotated text run in a supported standard font with ASCII text wrapped to a chosen box. Font size and appearance are retained, leading is 1.2 times the source font size, and long words and vertical overflow are rejected. Whitespace outside the supported grammar is reported. This profile edits a selected occurrence, without automatically moving surrounding content. It does not reflow stories across pages. Moving and resizing a standalone positive-width rectangle changes only the four path operands. Compound paths, clipping and marked content are excluded from vector geometry editing.
+
+Simple named optional-content groups can be turned on or off in the default view configuration. Group resources and page content remain intact. Additional configurations, locked or radio-button groups, usage overrides and non-view intents require a more advanced editor. The catalog inspector reports XFA presence from the AcroForm dictionary without loading packet streams or running scripts. Dynamic XFA authoring and rendering remain open. Save As, existing revision history, stale-reference checks and protection for signed documents apply. Rollback uses the source PDF or undo before saving.
+
+## Verification
+
+- `.venv/bin/python -m pytest -q tests/test_advanced_pdf.py tests/test_pdf_objects.py` passed six tests. PDFium sampled the 300 × 400 point fixture at one pixel per point. The reflowed text and modified rectangle each matched an independently drawn ReportLab reference byte-for-byte in RGB. The control page was unchanged. Hiding the blue layer affected only the expected 60 × 30 pixel rectangle and restoring visibility reproduced the original pixels. The edited layer's content stream was byte-identical. Overset text, stale IDs, locked groups and a synthetic XFA form were exercised.
+- The baseline suite passed 135 tests with 14 optional skips. The layout, OCR and signing environment passed all 149. The TypeScript production build, six Node tests, eleven Rust tests and all-target/all-feature Clippy passed.
+- Chrome 158 completed the object and layer export flow and reported the XFA fixture as read-only. The native macOS smoke (`python apps/desktop/tests/run_native.py <smoke-binary> --advanced`) opened the editor, wrapped the text, changed the layer default and saved a copy. The harness independently reopened its text and layer state and checked the original bytes.
+- The extracted Apple Silicon development archive passed deep strict code-sign verification, packaged advanced-edit checks and the signing regression. The locally sealed bundle was installed in /Applications, launched, and the bundled helper delivered both AppKit and CLI print fixtures. The archive for that combined build had SHA-256 `d05ca5999a9b576ea495f4d426c619da7507cf2b98066446ecd8d198ee5f7d13`. macOS distribution signing and notarization remain open.

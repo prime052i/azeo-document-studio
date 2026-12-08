@@ -94,6 +94,31 @@
       await until(()=>$(".pdf-editor").textContent.includes("This document has no interactive fields."),"inspect flattened revision");
       await invoke("smoke_result",{passed:true,detail:"Changed a form value, flattened and saved copy"});return;
     }
+    if (pdf?.textContent.includes("Layered sample.pdf")) {
+      const button = label => [...document.querySelectorAll("button")].find(b => b.textContent === label);
+      const change = (el,v) => {
+        Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el),"value").set.call(el,v);
+        el.dispatchEvent(new Event(el.tagName==="SELECT" ? "change":"input",{bubbles:true}));
+      };
+      button("Edit PDF").click();
+      await until(()=>$(".pdf-editor select"),"open editor");
+      change($(".pdf-editor select"),"objects");
+      await until(()=>$(".pdf-editor input[maxlength='512']")?.value==="Old line","text inventory");
+      $(".pdf-editor input[type=checkbox]").click();
+      await until(()=>$(".pdf-editor textarea"),"reflow controls");
+      change($(".pdf-editor textarea"),"Alpha Beta Gamma");
+      for(const [i,v] of ["10","10","35","23"].entries())
+        change(document.querySelectorAll(".region-values input")[i],v);
+      button("Apply object edit").click();
+      await until(()=>!button("Undo PDF edit").disabled,"reflow revision");
+      change($(".pdf-editor select"),"layers");
+      await until(()=>$(".pdf-editor input[type=checkbox]")?.checked,"visible layer");
+      $(".pdf-editor input[type=checkbox]").click();
+      await until(()=>$(".pdf-editor input[type=checkbox]")?.checked===false && !button("Save edited PDF as…").disabled,"hidden layer");
+      await invoke("smoke_select_export");button("Save edited PDF as…").click();
+      await until(()=>$("footer [role=status]").textContent==="Saved Calibration-edited.pdf","saved layered revision");
+      await invoke("smoke_result",{passed:true,detail:"Reflow and layer visibility edited in the native workspace"}); return;
+    }
     if (pdf?.textContent.includes("Object sample.pdf")) {
       const button = label => [...document.querySelectorAll("button")].find(b => b.textContent === label);
       const change = (el,v) => {

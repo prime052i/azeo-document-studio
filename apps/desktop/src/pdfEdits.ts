@@ -3,7 +3,9 @@ export type PdfEdit = { kind: "rotate"; page: number; degrees: number }
   | { kind:"form"; values: Record<string,string>; flatten:boolean }
   | { kind:"review"; operation:"stamp"|"watermark"|"compress"; text:string; pages:string }
   | { kind: "text-object"; page: number; object_id: string; text: string }
-  | { kind: "image-object"; page: number; object_id: string; rect: Region }
+  | { kind: "layer"; layer_id: string; visible: boolean }
+  | { kind: "reflow-object"; page: number; object_id: string; text: string; rect: Region }
+  | { kind: "image-object" | "rectangle-object"; page: number; object_id: string; rect: Region }
   | { kind: "crop"; page: number; rect: Region }
   | { kind: "note" | "highlight"; page: number; rect: Region; text: string }
   | { kind: "ocr"; language: string } | { kind: "arrange"; pages: number[] } | { kind: "merge" };
