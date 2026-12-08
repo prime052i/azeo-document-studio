@@ -5,9 +5,9 @@ Status: B = baseline implemented, partial or limited as described; P = planned; 
 | ID | Feature | Status | Acceptance / limitation |
 |---|---|---|---|
 | PDF-01 | Open/render/navigate | B | PNG pages in browser and native Mac workspace, per-tab navigation |
-| PDF-02 | Zoom/pan/continuous/dual/fullscreen | P | smooth tile cache, fit and anchor |
-| PDF-03 | Text select/copy/search | P | native ranges, exact highlighting |
-| PDF-04 | Thumbnails/bookmarks/outline/layers | P | page and outline navigation, OCG visibility |
+| PDF-02 | Zoom/pan/continuous/dual/fullscreen | B | Native fit, width and 200% detail with on-demand tiles and bounded cache. Continuous/dual page and fullscreen pending. |
+| PDF-03 | Text select/copy/search | B | Native macOS selection, plain-text copy and document-wide literal search with glyph highlights. [Evidence](evidence/milestone-0.4.md) |
+| PDF-04 | Thumbnails/bookmarks/outline/layers | B | Lazy thumbnails and local outline destinations. Layer visibility and bookmark editing pending. |
 | PDF-05 | Comments, highlights, shapes, stamps | P | standard PDF annotations roundtrip |
 | PDF-06 | Edit existing text and images | R | licensed fonts, stream correctness, explicit limitations |
 | PDF-07 | Advanced reflow/vector object editing | R | supported subset and visual equivalence |

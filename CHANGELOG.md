@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added native PDF selection, search highlights, outline navigation, thumbnails and viewport tiles. Measured first visits and cache revisits on a 100-page document. [Viewer verification](docs/evidence/milestone-0.4.md)
+
 - Added a native desktop workspace for PDFs and Markdown with file panels, keyboard menus, document tabs, draft protection and mapped PDF-to-Markdown export. Built and exercised an Apple Silicon application bundle. Windows verification is pending. [Desktop verification](docs/evidence/milestone-0.3.md)
 
 - Added the versioned native document model to Markdown packages. Native text lines, detected tables and page images carry source coordinates and output ranges. The original PDF and legacy page JSON remain available.

@@ -32,6 +32,8 @@ tests/{unit,integration,golden,security,performance,e2e,fixtures}
 benchmarks/ packaging/{windows,macos} templates/ scripts/ docs/ .agents/skills/ .github/
 ```
 
+The 0.4 native PDF viewer reuses one PDFium process per viewed tab. The Rust host starts it with a fixed snapshot and exchanges allowlisted viewer commands with a page index and optional tile coordinates. Responses use a four-byte big-endian length followed by JSON or PNG bytes. The host caps frames at 10 MiB and enforces a 120-second response deadline. Closing the tab releases the child. Search text and rendered pages stay local. [Viewer qualification](evidence/milestone-0.4.md)
+
 ## Document model
 
 Versioned schema: Document(id, source hash, metadata, revision, page IDs, outline, block graph, assets, links, annotations, forms, history, evidence). Page(id, index, media/crop boxes, rotation, canonical transform, native objects, raster evidence). Block(id, type, source regions, reading edges, content spans, engine/version, confidence nullable, review status, revision). Types: heading, paragraph, list, code, table, formula, figure, caption, footnote, reference, annotation, form, unknown. Typed table stores cells with span, source polygon, display text, parsed value/unit/locale optional; equations retain original crop and candidate LaTeX; asset stores content hash, mime, dimensions, source references, license/ownership metadata. Store page coordinates in PDF points normalized top-left, with explicit affine transform from original PDF user space. Rotated/cropped pages and HiDPI conversions require round-trip tests. Never normalize coordinates by guessing page size.

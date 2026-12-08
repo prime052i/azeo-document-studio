@@ -8,7 +8,7 @@
   async function until(check, message) {
     const deadline = Date.now() + 30000;
     do { if (await check()) return; await delay(50); } while (Date.now() < deadline);
-    throw Error(message + " (" + ($("[role=status]")?.textContent || "startup") + ")");
+    throw Error(message + " (" + ([$("[role=status]")?.textContent, $("[role=alert]")?.textContent].filter(Boolean).join(", ") || "startup") + ")");
   }
   function key(el, value) { el.focus(); el.dispatchEvent(new KeyboardEvent("keydown", { key: value, bubbles: true })); }
   function expect(condition, reason) { if (!condition) throw Error(reason); }
@@ -18,9 +18,57 @@
     const pdf = tabs.find(t => t.textContent.includes("PDF"));
     const md = tabs.find(t => t.textContent.includes("MD"));
     expect(document.activeElement === pdf, "active PDF tab receives keyboard focus");
+    if (pdf.textContent.includes("100 pages.pdf")) {
+      const cold = [], warm = [];
+      const indices = [1, 20, 39, 59, 79, 99, 80, 60, 40, 19];
+      for (const timings of [cold, warm]) {
+        for (const page of indices) {
+          const start = performance.now();
+          const button = $('.pages button[aria-label="Page ' + (page+1) + '"]');
+          button.scrollIntoView({block:"center"}); button.click();
+          await until(() => $(".paper")?.naturalWidth && $(".paper").alt.endsWith("page " + (page+1))
+            && $(".text-layer text")?.textContent === "Navigation benchmark page " + (page+1), "render benchmark page");
+          timings.push(Math.round(performance.now()-start));
+        }
+      }
+      await invoke("smoke_result", {passed:true, detail:JSON.stringify({ cold, warm, intervalMs:50, pages:100 })});
+      return;
+    }
+    function setValue(el, value, event) {
+      Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), "value").set.call(el, value);
+      el.dispatchEvent(new Event(event, {bubbles:true}));
+    }
     const initial = $(".paper").src;
     key($(".paper-area"), "PageDown");
     await until(() => $(".paper")?.naturalWidth && $(".paper").alt.endsWith("page 2") && $(".paper").src !== initial, "PageDown");
+    await until(() => $(".thumbnail img")?.naturalWidth && $(".text-layer text")?.textContent.includes("Café -0.82"), "thumbnail and selection layer");
+    $(".viewer-bar button[aria-expanded]:last-of-type").click();
+    await until(() => $(".find-bar input"), "find field");
+    setValue($(".find-bar input"), "CAFÉ -0.82", "input");
+    await until(() => $(".find-bar span").textContent === "1 of 2" && document.querySelectorAll(".matches rect").length === 9, "case-insensitive matches and glyph highlights");
+    $('.find-bar button[aria-label="Next match"]').click();
+    await until(() => $(".find-bar span").textContent === "2 of 2", "next match");
+    const glyphs = $(".text-layer text").children;
+    const range = document.createRange();
+    range.setStart(glyphs[0].firstChild, 0); range.setEnd(glyphs[9].firstChild, 1);
+    const selection = window.getSelection(); selection.removeAllRanges(); selection.addRange(range);
+    expect(selection.toString() === "Café -0.82", "WebKit selects the native phrase including its generated space");
+    const clipboard = new DataTransfer();
+    glyphs[0].dispatchEvent(new ClipboardEvent("copy", {bubbles:true, cancelable:true, clipboardData:clipboard}));
+    expect(clipboard.getData("text/plain") === "Café -0.82", "copy handler writes the selected text");
+    selection.removeAllRanges();
+    key($(".find-bar input"), "Escape");
+    await until(() => !$(".find-bar"), "dismiss search");
+    setValue($(".pages select"), "outline", "change");
+    await until(() => $(".pages button")?.textContent === "Measurements", "read local outline");
+    key($(".paper-area"), "Home");
+    await until(() => $(".paper")?.naturalWidth && $(".paper").alt.endsWith("page 1"), "return to page one");
+    $(".pages button").click();
+    await until(() => $(".paper")?.naturalWidth && $(".paper").alt.endsWith("page 2"), "bookmark destination");
+    setValue($(".viewer-bar select"), "actual", "change");
+    await until(() => $(".raster-tile img")?.naturalWidth === 600, "visible detail tile");
+    setValue($(".viewer-bar select"), "fit", "change");
+    setValue($(".pages select"), "pages", "change");
     if (navigator.userAgent.includes("Macintosh")) {
       $(".tools button:last-child").click();
       await until(() => invoke("smoke_dismiss_sheet", {discard:false}), "native PDF save sheet");
@@ -57,6 +105,6 @@
       await until(() => invoke("smoke_dismiss_sheet", {discard:true}), "discard sheet");
       await until(() => document.querySelectorAll("[role=tab]").length === 1, "discard closes only target");
     }
-    await invoke("smoke_result", {passed:true, detail:"document tabs, page raster, keyboard navigation, draft retention, responsive layout, devicePixelRatio=" + devicePixelRatio});
+    await invoke("smoke_result", {passed:true, detail:"document tabs, thumbnails, outline, two search results, glyph highlights, text selection, detail tile, keyboard navigation, draft retention, responsive layout, devicePixelRatio=" + devicePixelRatio});
   } catch (error) { await invoke("smoke_result", {passed:false, detail:String(error)}); }
 })();

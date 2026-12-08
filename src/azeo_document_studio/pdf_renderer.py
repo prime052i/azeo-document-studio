@@ -12,6 +12,13 @@ MAX_PIXELS = 12_000_000
 _PDFIUM_LOCK = Lock()
 
 
+def encode_page(page: pdfium.PdfPage, scale: float, crop: tuple[float, ...] = (0, 0, 0, 0)) -> bytes:
+    """Encode a bounded bitmap while its owning PDF page and process lock are live."""
+    with closing(page.render(scale=scale, crop=crop)) as bitmap, bitmap.to_pil() as image, BytesIO() as output:
+        image.save(output, format="PNG")
+        return output.getvalue()
+
+
 def render(data: bytes, index: int, scale: float = 1.5) -> bytes:
     if not 0.25 <= scale <= 2:
         raise ValueError("Scale out of range")
@@ -24,8 +31,4 @@ def render(data: bytes, index: int, scale: float = 1.5) -> bytes:
                 raise ValueError("Invalid render dimensions")
             if ceil(width * scale) * ceil(height * scale) > MAX_PIXELS:
                 raise ValueError("Page exceeds pixel budget")
-            with closing(page.render(scale=scale)) as bitmap:
-                image = bitmap.to_pil().copy()
-    with image, BytesIO() as output:
-        image.save(output, format="PNG")
-        return output.getvalue()
+            return encode_page(page, scale)

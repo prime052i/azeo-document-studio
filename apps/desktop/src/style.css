@@ -40,9 +40,21 @@ header{display:flex;justify-content:space-between;align-items:center;gap:16px;mi
 .viewer-bar>span{margin-right:6px}.viewer-bar button{font-size:20px;line-height:1;min-width:34px}
 .viewer-bar label{margin-left:auto;display:flex;align-items:center;gap:8px}
 .paper-area{flex:1;min-height:0;overflow:auto;text-align:center;padding:22px;background:var(--canvas)}
-.paper{display:block;margin:0 auto;background:white;box-shadow:0 2px 8px #26384930}
-.paper.fit{width:100%;height:100%;object-fit:contain;background:transparent;box-shadow:none;filter:drop-shadow(0 2px 3px #26384930)}
-.paper.width{width:100%;height:auto}.paper.actual{max-width:none}
+.paper-stage{position:relative;margin:0 auto;background:white;box-shadow:0 2px 8px #26384930}
+.paper,.raster-tile img{display:block;width:100%;height:100%;user-select:none}
+.text-layer{position:absolute;inset:0;width:100%;height:100%;overflow:hidden}
+.text-layer text{fill:transparent;cursor:text;user-select:text;-webkit-user-select:text}
+.text-layer text::selection,.text-layer tspan::selection{background:#2e80e47a;color:transparent}
+.matches rect{fill:#ffc130;opacity:.55;pointer-events:none}
+.raster-tile{position:absolute;pointer-events:none}
+.pages label{display:block;font-weight:600;margin-bottom:12px}.pages select{width:100%;margin-top:6px}
+.thumbnail{width:58px;height:68px;display:grid;place-items:center;flex:none}
+.thumbnail img{max-width:100%;max-height:100%;box-shadow:0 1px 3px #26384940}
+.find-bar{display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:6px 12px;background:var(--surface);border-bottom:1px solid var(--line)}
+.find-bar input{min-width:6em;max-width:100%;flex:1;padding:7px;font:inherit}
+.viewer-bar{flex-wrap:wrap}.viewer-bar button{font-size:inherit}
+.toggle-nav{display:none}
+@media(max-width:1024px){.pages.expanded{display:block;position:absolute;z-index:2;top:0;bottom:0;box-shadow:2px 0 8px #26384930}.pdf-view{position:relative}.toggle-nav{display:block}.pdf-view:has(.expanded) .viewer{margin-left:172px}}
 .editor{height:100%;background:var(--surface)}
 .editor label{padding:12px 20px;border-bottom:1px solid var(--line);margin:0}
 .editor textarea{flex:1;width:100%;resize:none;border:0;background:#fff;padding:24px clamp(20px,5vw,80px);font:14px/1.65 ui-monospace,Consolas,monospace;tab-size:4}

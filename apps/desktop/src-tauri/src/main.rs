@@ -3,6 +3,7 @@ mod documents;
 mod menus;
 #[cfg(feature = "native-smoke")]
 mod smoke;
+mod viewer;
 
 use documents::{Document, Documents, Kind, Opened, Sessions};
 use rfd::{AsyncFileDialog, AsyncMessageDialog, MessageButtons, MessageDialogResult};
@@ -81,6 +82,20 @@ async fn render_page(
     let data = tauri::async_runtime::spawn_blocking(move || doc.render(index))
         .await
         .map_err(|_| "Rendering interrupted.")??;
+    Ok(tauri::ipc::Response::new(data))
+}
+
+#[tauri::command]
+async fn viewer_query(
+    sessions: State<'_, Sessions>,
+    id: String,
+    index: usize,
+    query: viewer::ViewerQuery,
+) -> Result<tauri::ipc::Response, String> {
+    let doc = session(&sessions, &id)?;
+    let data = tauri::async_runtime::spawn_blocking(move || doc.view(index, query))
+        .await
+        .map_err(|_| "Viewer request interrupted.")??;
     Ok(tauri::ipc::Response::new(data))
 }
 
@@ -280,6 +295,7 @@ fn main() {
             open_document,
             open_pending,
             render_page,
+            viewer_query,
             save_document,
             close_document,
             confirm_discard,

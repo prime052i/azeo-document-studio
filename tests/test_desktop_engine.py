@@ -42,3 +42,24 @@ def test_desktop_adapter_protocol(tmp_path):
         with pytest.raises(ValueError):
             run_worker([protocol, operation, str(source), str(output), "0"])
     assert not output.exists()
+
+
+def test_viewer_session_recovers_after_rejected_query_and_stops_at_eof():
+    from contextlib import closing
+    import pypdfium2 as pdfium
+
+    serve = run_worker.__globals__["serve"]
+    with ZipFile(ROOT / "tests/fixtures/native-map-0.1.zip") as old:
+        source = old.read("source.pdf")
+    frames = BytesIO()
+    with closing(pdfium.PdfDocument(source)) as doc:
+        serve(doc, BytesIO(b"layer 100\nlayer 0\ntext 0\n"), frames)
+        with pytest.raises(ValueError, match="frame"):
+            serve(doc, BytesIO(b"x" * 65), BytesIO())
+    frames.seek(0)
+    assert frames.read(4) == bytes(4)
+    def next_frame():
+        return json.loads(frames.read(int.from_bytes(frames.read(4), "big")))
+    assert next_frame()["glyphs"][0][0] == "Q"
+    assert next_frame()[1] == "Café -0.82\nCafé -0.82"
+    assert frames.read() == b""

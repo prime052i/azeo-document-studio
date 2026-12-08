@@ -1,20 +1,65 @@
-"""Private, one-operation desktop adapter. All paths are allocated by the Rust host."""
+"""Private desktop adapter. Only the Rust host supplies filesystem paths."""
+from contextlib import closing
+import json
 from pathlib import Path
 import sys
+from typing import BinaryIO
+
+import pypdfium2 as pdfium
 
 from azeo_document_studio.markdown_package import write_package
 from azeo_document_studio.native_pdf import MAX_BYTES, extract_document, inspect
 from azeo_document_studio.pdf_renderer import render
+from azeo_document_studio.pdf_viewer import document_text, outline, page_layer, raster
+
+
+def view(doc: pdfium.PdfDocument, operation: str, address: str) -> bytes:
+    parts = [int(s) for s in address.split(",")]
+    index = parts[0]
+    if not 0 <= index < len(doc) or len(parts) != (3 if operation == "tile" else 1):
+        raise ValueError("Invalid page request")
+    if operation in {"preview", "thumbnail", "tile"}:
+        return raster(doc, index, operation, *parts[1:])
+    if operation == "layer":
+        result = page_layer(doc, index)
+    elif operation == "outline":
+        result = outline(doc)
+    elif operation == "text":
+        result = document_text(doc)
+    else:
+        raise ValueError("Unknown viewer operation")
+    return json.dumps(result, allow_nan=False, separators=(",", ":")).encode("ascii")
+
+
+def serve(doc: pdfium.PdfDocument, requests: BinaryIO, responses: BinaryIO) -> None:
+    while line := requests.readline(64):
+        if not line.endswith(b"\n"):
+            raise ValueError("Invalid viewer frame")
+        try:
+            operation, address = line.decode("ascii").split()
+            output = view(doc, operation, address)
+            if len(output) > 10 * 1024 * 1024:
+                raise ValueError("Viewer result exceeds budget")
+        except ValueError:
+            output = b""  # A zero-length frame reports a rejected query.
+        responses.write(len(output).to_bytes(4, "big"))
+        responses.write(output)
+        responses.flush()
 
 
 def run(arguments: list[str]) -> None:
-    protocol, operation, source, destination, page_number = arguments
+    protocol, operation, source, *options = arguments
     if protocol != "1":
         raise ValueError("Unsupported desktop protocol")
     with Path(source).open("rb") as stream:
         data = stream.read(MAX_BYTES + 1)
     if len(data) > MAX_BYTES:
         raise ValueError("PDF exceeds 50 MiB")
+    if operation == "viewer" and not options:
+        with closing(pdfium.PdfDocument(data)) as doc:
+            serve(doc, sys.stdin.buffer, sys.stdout.buffer)
+        return
+    destination, page_number = options
     if operation == "inspect":
         output = str(len(inspect(data).pages)).encode("ascii")
     elif operation == "render":
@@ -30,7 +75,6 @@ if __name__ == "__main__":
     try:
         run(sys.argv[1:])
     except ValueError as error:
-        # Only expose known application errors. Parser details may contain user text.
         if str(error) == "Encrypted PDFs are not supported in this release":
             sys.exit(3)
         sys.exit(2)

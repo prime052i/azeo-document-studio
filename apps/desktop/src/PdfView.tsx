@@ -1,47 +1,74 @@
-import { useEffect, useState, type RefObject } from "react";
-import { desktop, type Tab } from "./workspace";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Thumbnail, useViewerResult, ViewerSurface } from "./ViewerSurface";
+import { findMatches, type Bookmark, ViewerData } from "./viewerData";
+import { type Tab } from "./workspace";
 
-export function PdfView({ tab, change, queue }: { tab: Tab; queue: RefObject<Promise<void>>; change: (patch: Partial<Tab>) => void }) {
-  const [image, setImage] = useState<{ key: string; url?: string; error?: string }>();
-  const key = tab.id + "/" + tab.page;
+export function PdfView({ tab, change, data }: { tab: Tab; data: ViewerData; change: (patch: Partial<Tab>) => void }) {
+  const [panel, setPanel] = useState("pages");
+  const [showNav, setShowNav] = useState(false);
+  const [finding, setFinding] = useState(false);
+  const [query, setQuery] = useState("");
+  const [active, setActive] = useState(0);
+  const field = useRef<HTMLInputElement>(null);
+  const findButton = useRef<HTMLButtonElement>(null);
+  const changeRef = useRef(change);
+  changeRef.current = change;
+  const outline = useViewerResult<Bookmark[]>(data, tab.id, 0, "outline", panel === "outline");
+  const index = useViewerResult<string[]>(data, tab.id, 0, "text", finding && Boolean(query.trim()));
+  const { hits, truncated } = useMemo(() => findMatches(index?.value ?? [], query), [index?.value, query]);
+  const hit = finding ? hits[active] : undefined;
+  useEffect(() => { if (hit) changeRef.current({ page: hit.page }); }, [hit]);
+  useEffect(() => { if (finding) field.current?.focus(); }, [finding]);
   useEffect(() => {
-    let current = true;
-    let url: string | undefined;
-    // Skip queued requests if the user navigates again before the adapter is free.
-    queue.current = queue.current.then(async () => {
-      if (!current) return;
-      const bytes = await desktop.render(tab.id, tab.page);
-      if (!current) return;
-      url = URL.createObjectURL(new Blob([bytes], { type: "image/png" }));
-      setImage({ key, url });
-    }).catch((error) => { if (current) setImage({ key, error: String(error) }); });
-    return () => { current = false; if (url) URL.revokeObjectURL(url); };
-  }, [key, tab.id, tab.page, queue]);
-  const selected = image?.key === key ? image : undefined;
-  const go = (n: number) => change({ page: Math.min(tab.pages - 1, Math.max(0, n)) });
+    const shortcut = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "f") {
+        e.preventDefault(); setFinding(true); field.current?.select();
+      }
+    };
+    window.addEventListener("keydown", shortcut);
+    return () => window.removeEventListener("keydown", shortcut);
+  }, []);
+  const go = (page: number) => change({ page: Math.min(tab.pages-1, Math.max(0, page)) });
+  const step = (direction: number) => { if (hits.length) setActive(n => (n + direction + hits.length) % hits.length); };
+  const closeFind = () => { setFinding(false); findButton.current?.focus(); };
+
   return <div className="pdf-view">
-    <nav className="pages" aria-label="PDF pages">
-      <h2>Pages</h2>
-      {Array.from({ length: tab.pages }, (_, i) => <button key={i} aria-current={i === tab.page ? "page" : undefined}
-        onClick={() => go(i)}><span className="page-glyph" aria-hidden="true"/>{i + 1}</button>)}
+    <nav className={"pages" + (showNav ? " expanded" : "")} aria-label="PDF navigation">
+      <label>Navigation <select aria-label="Navigation panel" value={panel} onChange={e => setPanel(e.target.value)}>
+        <option value="pages">Pages</option><option value="outline">Outline</option></select></label>
+      {panel === "pages" ? Array.from({ length: tab.pages }, (_, page) => <button key={page}
+        aria-label={"Page " + (page+1)} aria-current={page === tab.page ? "page" : undefined} onClick={() => go(page)}>
+        <Thumbnail data={data} id={tab.id} page={page}/>{page+1}</button>) :
+        outline?.value?.length ? outline.value.map((b, i) => <button key={i} disabled={b.page === null}
+          style={{ paddingLeft: 8 + Math.min(8,b.level)*10 }} onClick={() => b.page !== null && go(b.page)}>
+          {b.title || "Untitled bookmark"}</button>) : <p>{outline?.error ?? (outline?.value ? "No bookmarks." : "Reading outline…")}</p>}
     </nav>
     <div className="viewer">
       <div className="viewer-bar">
-        <span>Page {tab.page + 1} of {tab.pages}</span>
-        <button aria-label="Previous page" disabled={tab.page === 0} onClick={() => go(tab.page - 1)}>‹</button>
-        <button aria-label="Next page" disabled={tab.page + 1 === tab.pages} onClick={() => go(tab.page + 1)}>›</button>
+        <button className="toggle-nav" aria-expanded={showNav} onClick={() => setShowNav(!showNav)}>Navigation</button>
+        <span>Page {tab.page+1} of {tab.pages}</span>
+        <button aria-label="Previous page" disabled={!tab.page} onClick={() => go(tab.page-1)}>‹</button>
+        <button aria-label="Next page" disabled={tab.page === tab.pages-1} onClick={() => go(tab.page+1)}>›</button>
+        <button ref={findButton} aria-expanded={finding} onClick={() => finding ? closeFind() : setFinding(true)}>Find</button>
         <label>Zoom <select value={tab.zoom} onChange={e => change({ zoom: e.target.value })}>
-          <option value="fit">Fit page</option><option value="width">Fit width</option><option value="actual">Image pixels</option>
+          <option value="fit">Fit page</option><option value="width">Fit width</option><option value="actual">200% detail</option>
         </select></label>
       </div>
-      <div className="paper-area" tabIndex={0} aria-label="PDF page view" onKeyDown={e => {
-        if (["PageDown", "PageUp", "Home", "End"].includes(e.key)) {
-          e.preventDefault(); go(e.key === "Home" ? 0 : e.key === "End" ? tab.pages - 1 : tab.page + (e.key === "PageDown" ? 1 : -1));
-        }
+      {finding && <div className="find-bar" role="search" onKeyDown={e => {
+        if (e.key === "Escape") closeFind();
+        if (e.key === "Enter" && e.target === field.current) step(e.shiftKey ? -1 : 1);
       }}>
-        {selected?.url ? <img className={"paper " + tab.zoom} src={selected.url} alt={tab.name + ", page " + (tab.page + 1)} />
-          : <p role="status">{selected?.error ?? "Rendering page…"}</p>}
-      </div>
+        <input ref={field} type="search" aria-label="Find text in PDF" maxLength={256} value={query}
+          onChange={e => { setActive(0); setQuery(e.target.value); }}/>
+        <span aria-live="polite">{!query.trim() ? "" : index?.error || (!index?.value ? "Searching…" :
+          hits.length ? `${active+1} of ${hits.length}${truncated ? "+" : ""}` : "No matches")}</span>
+        <button disabled={!hits.length} onClick={() => step(-1)} aria-label="Previous match">‹</button>
+        <button disabled={!hits.length} onClick={() => step(1)} aria-label="Next match">›</button>
+        <button onClick={closeFind}>Done</button>
+      </div>}
+      <ViewerSurface data={data} id={tab.id} page={tab.page} name={tab.name} zoom={tab.zoom}
+        hit={hit?.page === tab.page ? hit : undefined}
+        navigate={key => go(key === "Home" ? 0 : key === "End" ? tab.pages-1 : tab.page + (key === "PageDown" ? 1 : -1))}/>
     </div>
   </div>;
 }

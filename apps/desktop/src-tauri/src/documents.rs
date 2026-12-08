@@ -1,10 +1,11 @@
+use crate::viewer::{worker_command, Viewer, ViewerQuery};
 use serde::Serialize;
 use std::{
     collections::HashMap,
     fs::File,
     io::{self, Read, Write},
     path::{Path, PathBuf},
-    process::{Command, Stdio},
+    process::Stdio,
     sync::{Arc, Mutex},
     thread,
     time::{Duration, Instant},
@@ -39,6 +40,7 @@ pub struct Document {
     pub origin: PathBuf,
     // Dropping the last handle removes the private snapshot.
     folder: Arc<TempDir>,
+    viewer: Arc<Viewer>,
 }
 
 #[derive(Default)]
@@ -152,6 +154,7 @@ pub fn snapshot(path: &Path) -> Result<(Document, Option<String>), String> {
         origin,
         kind,
         folder: Arc::new(folder),
+        viewer: Arc::default(),
         pages: 0,
     };
     let file = File::open(&doc.origin).map_err(|_| "Cannot open the selected file.")?;
@@ -191,18 +194,9 @@ impl Document {
         if self.kind != Kind::Pdf {
             return Err("This command needs a PDF.".into());
         }
-        let executable = std::env::current_exe().map_err(|_| "Cannot locate the application.")?;
-        let worker =
-            executable.with_file_name(format!("azeo-engine{}", std::env::consts::EXE_SUFFIX));
         let output = NamedTempFile::new_in(self.folder.path())
             .map_err(|_| "Cannot allocate a local output.")?;
-        let mut command = Command::new(worker);
-        #[cfg(windows)]
-        {
-            use std::os::windows::process::CommandExt;
-            command.creation_flags(0x08000000); // CREATE_NO_WINDOW
-        }
-        let mut child = command
+        let mut child = worker_command()?
             .args(["1", operation])
             .arg(self.folder.path().join("source.pdf"))
             .arg(output.path())
@@ -249,6 +243,12 @@ impl Document {
             return Err("Page is outside this document.".into());
         }
         self.engine("render", index, 48 * 1024 * 1024)
+    }
+    pub fn view(&self, index: usize, query: ViewerQuery) -> Result<Vec<u8>, String> {
+        if index >= self.pages {
+            return Err("Page is outside this document.".into());
+        }
+        self.viewer.read(self.folder.path(), index, query)
     }
     pub fn export(&self) -> Result<Vec<u8>, String> {
         self.engine("export", 0, 130 * 1024 * 1024)

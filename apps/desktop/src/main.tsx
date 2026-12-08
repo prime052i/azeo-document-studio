@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { listen } from "@tauri-apps/api/event";
 import { available, desktop, dirty, type Action, type ActionId, type Opened, type Tab } from "./workspace";
+import { ViewerData } from "./viewerData";
 import { PdfView } from "./PdfView";
 import "./style.css";
 
@@ -16,7 +17,7 @@ function Workspace() {
   const pendingFocus = useRef("");
   const hasPending = useRef(false);
   const quitPending = useRef(false);
-  const renders = useRef(Promise.resolve());
+  const [viewerData] = useState(() => new ViewerData());
   const drag = useRef("");
   const active = tabs.find(tab => tab.id === activeId);
   const enabled = available(tabs, active, busy);
@@ -74,6 +75,7 @@ function Workspace() {
       } else if (target && id === "close") {
         if (dirty(target) && !await desktop.discard()) return;
         await desktop.close(target.id);
+        viewerData.clear(target.id);
         const remaining = tabs.filter(t => t.id !== target.id);
         setTabs(remaining);
         if (target.id === activeId) {
@@ -152,7 +154,7 @@ function Workspace() {
         <button className="close-tab" disabled={busy} aria-label="Close active tab" title="Close active tab" onClick={() => dispatch.current("close")}>×</button>
       </div>
       <section role="tabpanel" id="document-panel" aria-labelledby={"tab-" + active.id}>
-        {active.kind === "pdf" ? <PdfView tab={active} queue={renders} change={patch => change(active.id, patch)} /> :
+        {active.kind === "pdf" ? <PdfView key={active.id} tab={active} data={viewerData} change={patch => change(active.id, patch)} /> :
           <div className="editor"><label htmlFor="source">Markdown source</label>
             <textarea id="source" spellCheck={false} readOnly={busy} value={active.draft}
               onChange={e => change(active.id, { draft: e.target.value })}/></div>}

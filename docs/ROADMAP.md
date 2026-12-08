@@ -7,7 +7,7 @@ Each milestone is a target, not a completed release. Versions use SemVer; 0.x ma
 | 0.1 | Baseline viewer, Markdown, Office exports | core/API tests, output reopen, documented gaps (Linux run only) |
 | 0.2 | Refactor contracts/model, schema, geometry, source maps | Verified on macOS ARM64 with geometry, source-map and legacy re-export tests. [Evidence](evidence/milestone-0.2.md) |
 | 0.3 | Native shell Tauri, React design system, menus/dialogs, tabs | macOS ARM64 development build and native smoke exercised. Windows gate pending. [Evidence](evidence/milestone-0.3.md) |
-| 0.4 | PDF selectable text, thumbnails, outline, search, tile cache | coordinate accuracy, large document scroll benchmarks |
+| 0.4 | PDF selectable text, thumbnails, outline, search, tile cache | Native macOS selection, search, outline, thumbnails and viewport tiles exercised. Rotated glyph bounds and 100-page navigation measured. [Evidence](evidence/milestone-0.4.md) |
 | 0.5 | Markdown source/split/WYSIWYG AST, assets/math/tables | loss-aware roundtrip, sanitization, undo and source sync |
 | 0.6 | PDF annotation and organize, merge/split/crop/rotate | reopen/visual comparison, atomic save/undo |
 | 0.7 | Worker isolation, job scheduler, cancellation/recovery | crash/timeout/resource/permission tests |
@@ -36,4 +36,4 @@ Each milestone is a target, not a completed release. Versions use SemVer; 0.x ma
 
 ## Next Codex sprint
 
-0.3 has a macOS development bundle. The Windows build, native smoke, keyboard and DPI gates remain pending. The next feature milestone is 0.4 for PDF text selection, search, outline and thumbnail navigation. The 0.2 work is unreleased. Its worker boundary and rollback procedure are recorded in the [native document model decision](decisions/0001-native-document-model.md).
+0.3 has a macOS development bundle. The Windows build, native smoke, keyboard and DPI gates remain pending. The 0.4 viewer has native macOS evidence. The next feature milestone is 0.5 for Markdown source, split and visual editing. The 0.2 work is unreleased. Its worker boundary and rollback procedure are recorded in the [native document model decision](decisions/0001-native-document-model.md).
