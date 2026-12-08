@@ -1,0 +1,39 @@
+# Azeo Document Studio 0.1.0
+
+Local-first document engineering studio for Windows and macOS, with Linux as a development target. This is a working **baseline**, not a commercially qualified Acrobat replacement. The baseline runs in a local browser. An unreleased Tauri desktop shell has been built and exercised on macOS ARM64. [Desktop build and usage](apps/desktop/README.md)
+
+## Run
+
+Python 3.10–3.14, preferably 3.12. From the repository root:
+
+```sh
+python -m venv .venv
+# macOS/Linux: source .venv/bin/activate
+# Windows PowerShell: .\.venv\Scripts\Activate.ps1
+python -m pip install -e ".[dev]"
+python run.py
+```
+
+Open http://127.0.0.1:8765 if the browser does not open. Stop with Ctrl+C. Use only trusted PDFs in this development build. Do not expose the port, run as administrator, or deploy as a shared service. The baseline stores uploaded PDFs in a temporary local directory. Shutdown normally cleans the session directory; abrupt termination may leave files behind.
+
+## Implemented
+
+- Native desktop tabs for PDFs and Markdown, system menus and file panels, PDF navigation, Markdown editing and package export.
+- Real PDF page rendering and navigation; native text and heuristic table extraction.
+- Markdown authoring, safe basic preview, open/save, browser print, basic text PDF export.
+- PDF → Markdown ZIP containing the source PDF, per-page PNGs, text, tables and a manifest. The versioned document model maps native lines, detected tables and image references to exact Markdown ranges and source-page coordinates.
+- PDF → DOCX editable text and tables or visual page images; XLSX detected tables; PPTX page images, with native text in notes in the editable/notes profile (not editable slide objects).
+- PDF page reordering/extraction/rotation API; UI exports rotated current page.
+- Session token, localhost binding, basic file/page/pixel/session limits; no sandbox yet.
+
+## Not implemented
+
+Native signed desktop installers, advanced PDF editing, searchable OCR, semantic layout reconstruction, isolated figure extraction, LaTeX recognition, editable slide reconstruction, PDF signatures/redaction, PDF/A, real printer-driver integration, robust cross-platform print pipeline, project persistence, restricted worker sandboxing and commercial accessibility/performance/security qualification. Preview intentionally blocks remote and local image links; exported Markdown references included images. Tables may duplicate page text; Office exports are not faithful reconstruction. Excel cell values are strings to avoid formula injection. Basic PDF export does not implement Markdown tables/math/images. No cloud calls or AI models.
+
+## Verify
+
+```sh
+python -m pytest -q
+```
+
+Read [master design](docs/MASTER_DESIGN.md), [feature matrix](docs/FEATURE_MATRIX.md), [architecture](docs/ARCHITECTURE.md), [UI/UX](docs/UI_UX.md), [conversion algorithms](docs/CONVERSION.md), [roadmap](docs/ROADMAP.md), [verification](docs/QUALITY_SECURITY.md), [repository maintenance](docs/REPOSITORY_MAINTENANCE.md), and [Codex handoff](docs/CODEX_HANDOFF.md). Start Codex in the repo root; instructions and skills are in `AGENTS.md` and `.agents/skills/`.

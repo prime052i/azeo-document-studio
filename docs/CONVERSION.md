@@ -1,0 +1,47 @@
+# Conversion fidelity and algorithms
+
+## Canonical pipeline
+
+1. Validate file magic, limits, password, structural sanity, source hash and immutable copy. Inspect each page (size/crop/rotation, native glyph coverage, image area, drawing density, encoding quality). Classify born-digital/scanned/hybrid/diagram/complex. Native parser remains authoritative for exact available text; OCR region only if needed.
+2. Extract native glyphs/spans/font info, images including masks, vector paths, hyperlinks, annotations, forms, attachments and outlines. Normalize geometry using explicit affine transform. Preserve source rendering as reference. Render pages/regions lazily at budgeted DPI (300 default proposed, 600 dense diagram with pixel cap). Never assume embedded raster extraction captures text overlays or vector figures.
+3. Layout model identifies columns, headings, paragraphs, lists, captions, tables, formulas, figures and unknown regions. Reconcile with native glyphs using polygon overlap, text alignment, confidence and stable IDs; deterministic fallback sort only for simple pages. Detect repeated headers/footers by cross-page position/text similarity; preserve in model and export profile. Reading order graph, column/spanning block ordering, paragraph continuation, footnotes and references. Avoid deleting meaningful minus signs/hyphens or normalizing engineering units destructively.
+4. Table recognition: combine vector ruling intersection graph with text clustering and model cell boxes; infer rows/columns/span; detect continuation by column coordinates/header matching, keep original page references. Preserve raw display strings and blank cells, merged headings, multiline and units. Numeric parse locale-aware with explicit confidence, compare original sign/exponent/decimal; no guessed formulas. Excel strings escaped against formula injection, typed values only by policy. Save cell crops or table image as evidence. Metrics detection IoU, TEDS/GriTS, cell exact-match, sign/units.
+5. Equation recognition: identify inline/block/math regions, map native glyphs where reliable; model candidate LaTeX, compare rendered structure/glyphs with crop; validate parser/renderer with strict no-shell policy. Preserve numbering and links. Uncertain math remains image plus candidate flagged, never fabricate. Evaluate normalized exact expression and symbol/structure match; manual review for semantics.
+6. Figure reconstruction: native image bytes if complete; otherwise region render including vector and labels; use SVG only if verified equivalent and sanitized, else PNG. Detect multi-panel grouping/captions; retain source region/crop/hash. OCR labels optional, AI descriptions separate and labeled, not substituted for original. Preserve chart graphic; data digitization opt-in with uncertainty. Attachments never auto-execute.
+7. Reconcile coverage: map every detected region to exported block, preserved asset or unresolved. Detect duplicates using overlapping geometry and text; do not discard legitimate repeats. Independent human gold samples required to measure missed detections. Review UI allows split/merge/reorder, edit text/cells/math, reject candidate, recrop. Record engine versions and corrections.
+8. Serialize target and validate by reopening output, checking structure, relationships, assets and page mapping. Commit atomically only after validation. Partial outputs clearly marked, manifest lists unresolved/warnings. Source and outputs kept distinct.
+
+## Profiles
+
+Fast native, Balanced selective OCR, High Fidelity multi-stage (default when qualified), Scientific formulas/references, Engineering diagrams/numerical tables, Archival source and page evidence. Per-page route overrides, CPU/GPU budgets, offline/model availability; cannot silently switch to cloud. Compare outputs by region and present alternatives; no uncalibrated confidence averaging.
+
+## Target adapters and fidelity contracts
+
+| Target | Editable mode | Visual mode / fallback | Validation |
+|---|---|---|---|
+| Markdown | AST headings, text, math, tables, links | referenced SVG/PNG crops and unknown page evidence | parse, assets, source map |
+| Word | styled runs, sections, native tables/images, footnotes, equations OMML where feasible | fixed layout anchored objects or page images | OOXML reopen, render comparison, page flow |
+| Excel | native cells, merge spans, number formats, per-table worksheets, optional raw evidence sheet | image evidence/unknown table warning | cell/row/col counts, exact raw values, formula safety |
+| PowerPoint | shapes, text boxes, tables, images, layout coordinate transform | one rendered page per slide, notes | slide count, aspect ratio, clipping, editable object check |
+| HTML | semantic HTML with CSS and math | assets/inline safe SVG | sanitized DOM, links, offline render |
+| PDF | searchable/reconstructed tagged PDF | original/region rendering, OCR hidden layer | structure, text layer, appearance, accessibility |
+| EPUB | chapter structure and assets | layout approximation | EPUB validation |
+| JSON/CSV | typed document model/table records | raw evidence | schema and round-trip |
+
+Office input requires independent import adapter: DOCX styles/sections/tables/relationships, XLSX sheet cells/formulas cached values and charts, PPTX slide shapes/master references. LibreOffice headless or installed Office native adapter for rendering after sandbox and licenses; macros disabled, external links not fetched, timeout and no user profile contamination. Proprietary features (animations, formulas, macros, embedded objects, comments, revision tracking) only when explicitly supported. Conversion from PDF cannot recover original Office source semantics. Legacy Office and ODF separate scope. Markdown → Office and HTML through AST/Pandoc or native OOXML adapters with pinned versions; evaluate licensing of executables and templates.
+
+## Export package
+
+`document.md`, `document.json`, `manifest.json`, `source.pdf` optional, `assets/{figures,tables,equations,images}`, `validation/report.json`, `pages/` optional. Relative paths only, content hashes, no traversal, reproducible names, optional chapter files. Standalone .md is allowed but warn if relative assets missing; package default. Source coordinates and page index one-based external; internal zero-based index explicit. Render Markdown with GFM + math + sanitized HTML, not arbitrary code. Office adapter manifest sidecar optional.
+
+## Current baseline gaps
+
+Native text via pdfplumber, tables via default heuristic, page PNG via PDFium; no region/semantic reconstruction, OCR, formulas, isolated asset extraction, reading-order correction or actual confidence. Markdown currently includes full page images in ZIP and detected tables may duplicate text. Word editable text lines and tables (not layout); visual Word includes page images with heading/page break. Excel detected tables only, raw strings. PowerPoint page image plus optional extracted notes (not editable shapes). No validated handling of every PDF feature; retain source. Basic Markdown PDF export prints heading/text only. The unreleased native model adds line and table bounds plus page-image provenance. Semantic region detection and reading-order correction remain planned.
+
+## Reading a mapped package
+
+Follow `manifest.json` → `document_model` for the schema 1.0.0 sidecar. Page numbers start at one. Within a page each block has a document-local ID and a bounding box in the form [left, top, right, bottom], measured in PDF points from the top left of the rotated media/crop intersection. Native content can fall outside that intersection. The per-page warnings identify this case.
+
+The geometry record gives the original PDF boxes, rotation, user unit, visible width and height, and six transform coefficients. Given [a, b, c, d, e, f], a PDF point (x, y) maps to (a·x + c·y + e, b·x + d·y + f). Scale page coordinates by the recorded image dimensions divided by the visible page dimensions to locate them on the PNG.
+
+Decode `document.md` as UTF-8 and slice its Unicode code points using each half-open `markdown_range`. A native line maps to its literal text, a detected table to its Markdown table, and a page image to its link. The image record includes its archive path, MIME type, pixel dimensions and SHA-256. The sidecar records extraction and rendering library versions. Its field types and required properties are defined in the [JSON Schema](schemas/document-model-1.0.0.json). Re-exporting the source PDF from a 0.1 archive produces a mapped package. User edits to an older archive stay in that archive.

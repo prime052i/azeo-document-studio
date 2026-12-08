@@ -1,0 +1,39 @@
+# Milestone roadmap and gates
+
+Each milestone is a target, not a completed release. Versions use SemVer; 0.x may change contracts but migrations must be documented. No artificial version increments. Each milestone needs code, tests, docs, evidence and rollback. 0.1.0 is baseline only.
+
+| Milestone | Scope | Exit gate |
+|---|---|---|
+| 0.1 | Baseline viewer, Markdown, Office exports | core/API tests, output reopen, documented gaps (Linux run only) |
+| 0.2 | Refactor contracts/model, schema, geometry, source maps | Verified on macOS ARM64 with geometry, source-map and legacy re-export tests. [Evidence](evidence/milestone-0.2.md) |
+| 0.3 | Native shell Tauri, React design system, menus/dialogs, tabs | macOS ARM64 development build and native smoke exercised. Windows gate pending. [Evidence](evidence/milestone-0.3.md) |
+| 0.4 | PDF selectable text, thumbnails, outline, search, tile cache | coordinate accuracy, large document scroll benchmarks |
+| 0.5 | Markdown source/split/WYSIWYG AST, assets/math/tables | loss-aware roundtrip, sanitization, undo and source sync |
+| 0.6 | PDF annotation and organize, merge/split/crop/rotate | reopen/visual comparison, atomic save/undo |
+| 0.7 | Worker isolation, job scheduler, cancellation/recovery | crash/timeout/resource/permission tests |
+| 0.8 | Native extraction/layout, Docling adapter | independent labeled corpus, provenance coverage |
+| 0.9 | Raster/vector figures, captions, attachment metadata | region recall and visual comparison |
+| 0.10 | OCR and searchable PDF | multilingual CER, no duplicate text layer |
+| 0.11 | Advanced table reconstruction | merged/multipage/numerical fixtures |
+| 0.12 | Formula recognition and LaTeX/OMML | symbol/structure tests, fallback evidence |
+| 0.13 | Word semantic and fixed-layout reconstruction | OOXML reopen, rendering and editability benchmark |
+| 0.14 | Excel typed cells, sheet mapping, evidence | exact values/units, injection tests |
+| 0.15 | PowerPoint editable shape reconstruction | editable shape counts, slide geometry/appearance |
+| 0.16 | Office import, MD/HTML/EPUB export | adapter availability/license, safe macros/links, roundtrip |
+| 0.17 | Print preview, native dialogs, templates, PDF typesetting | physical printer matrix, page ranges/duplex/booklet |
+| 0.18 | PDF text/image editing and object tools | font fallback, clipping, rendering regressions |
+| 0.19 | Forms, stamps, watermarks, compression | form roundtrip/flatten, quality and size tests |
+| 0.20 | Encryption, true redaction, permissions | forensic independent checks, no hidden content |
+| 0.21 | Certificate signatures and verification | trust/revocation/invalid cases, signed edit warnings |
+| 0.22 | Compare, indexing, document library, batch | alignment tests, search latency, privacy, recovery |
+| 0.23 | Accessibility, PDF/A and preflight | validators, UIA/VoiceOver, tag structure |
+| 0.24 | Enterprise policies, integrations, MCP | least privilege, offline mode, explicit write consent |
+| 0.25 | Virtual printer research/OS-specific implementation | signed driver/service, spooler tests, uninstall/rollback |
+| 0.26 | Advanced PDF reflow, layer/vector edit, XFA research | explicit supported subset and fidelity benchmark |
+| 0.27 | Packaging, signed updates, licensing, performance hardening | installer matrix, SBOM, rollback, security audit |
+| 0.28 | Product beta, usability and accessibility qualification | independent reviewers and user tasks, bug triage |
+| 1.0 | Qualified production release | all required gates passed; remaining gaps disclosed |
+
+## Next Codex sprint
+
+0.3 has a macOS development bundle. The Windows build, native smoke, keyboard and DPI gates remain pending. The next feature milestone is 0.4 for PDF text selection, search, outline and thumbnail navigation. The 0.2 work is unreleased. Its worker boundary and rollback procedure are recorded in the [native document model decision](decisions/0001-native-document-model.md).

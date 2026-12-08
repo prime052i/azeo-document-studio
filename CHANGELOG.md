@@ -1,0 +1,16 @@
+# Changelog
+
+## Unreleased
+
+- Added a native desktop workspace for PDFs and Markdown with file panels, keyboard menus, document tabs, draft protection and mapped PDF-to-Markdown export. Built and exercised an Apple Silicon application bundle. Windows verification is pending. [Desktop verification](docs/evidence/milestone-0.3.md)
+
+- Added the versioned native document model to Markdown packages. Native text lines, detected tables and page images carry source coordinates and output ranges. The original PDF and legacy page JSON remain available.
+- Fixed blank lines between Markdown table rows so detected tables render in the preview. Added extraction and ZIP output budgets.
+- Raised the pdfplumber minimum to 0.11.9. Verified the contract and export on macOS ARM64. [Verification record](docs/evidence/milestone-0.2.md)
+
+## 0.1.0 — 2026-12-07
+- Initial local browser workspace with PDF page navigation, Markdown editing/preview, basic printing and export.
+- Native PDF text/table extraction and portable Markdown ZIP, Word/Excel/PowerPoint baseline outputs.
+- PDF page organize API, current-page rotate export, basic session token and limits.
+- Product/architecture/UX/conversion/roadmap docs and Codex skills.
+- 11 Linux core/API tests passed. No native desktop, OCR, high-fidelity semantic reconstruction, security audit or platform release qualification.

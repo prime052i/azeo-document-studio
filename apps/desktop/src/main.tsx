@@ -1,0 +1,169 @@
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createRoot } from "react-dom/client";
+import { listen } from "@tauri-apps/api/event";
+import { available, desktop, dirty, type Action, type ActionId, type Opened, type Tab } from "./workspace";
+import { PdfView } from "./PdfView";
+import "./style.css";
+
+function Workspace() {
+  const [tabs, setTabs] = useState<Tab[]>([]);
+  const [activeId, activate] = useState("");
+  const [actions, setActions] = useState<Action[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [status, setStatus] = useState("Ready");
+  const [error, setError] = useState("");
+  const locked = useRef(false);
+  const pendingFocus = useRef("");
+  const hasPending = useRef(false);
+  const quitPending = useRef(false);
+  const renders = useRef(Promise.resolve());
+  const drag = useRef("");
+  const active = tabs.find(tab => tab.id === activeId);
+  const enabled = available(tabs, active, busy);
+  const enabledKey = enabled.join(",");
+  const dispatch = useRef<(id: ActionId | "quit" | "pending", target?: Tab) => void>(() => {});
+  const name = (id: ActionId) => actions.find(a => a.id === id)?.label ?? "";
+  const change = (id: string, patch: Partial<Tab>) =>
+    setTabs(current => current.map(tab => tab.id === id ? { ...tab, ...patch } : tab));
+
+  function focusTab(id: string) {
+    pendingFocus.current = id;
+    activate(id);
+  }
+  useLayoutEffect(() => {
+    if (activeId && pendingFocus.current === activeId) {
+      document.getElementById("tab-" + activeId)?.focus();
+      pendingFocus.current = "";
+    }
+  }, [activeId, tabs]);
+  function add(opened: Opened) {
+    const tab = { ...opened, draft: opened.text ?? "", page: 0, zoom: "fit" };
+    setTabs(current => [...current, tab]); focusTab(tab.id);
+    setStatus("Opened " + tab.name);
+  }
+  async function run(id: ActionId | "quit" | "pending", target = active) {
+    if (locked.current) {
+      if (id === "pending") hasPending.current = true;
+      if (id === "quit") quitPending.current = true;
+      return;
+    }
+    if (id !== "pending" && id !== "quit" && !available(tabs, target, false).includes(id)) return;
+    if (id === "previousTab" || id === "nextTab") {
+      if (tabs.length > 1) {
+        const next = (tabs.findIndex(t => t.id === activeId) + (id === "nextTab" ? 1 : -1) + tabs.length) % tabs.length;
+        focusTab(tabs[next].id);
+      }
+      return;
+    }
+    locked.current = true; setBusy(true); setError("");
+    try {
+      if (id === "quit") {
+        if (!tabs.some(dirty) || await desktop.discard()) await desktop.quit();
+      } else if (id === "pending") {
+        for (let i = 0; i < 8; i++) {
+          try {
+            const doc = await desktop.pending();
+            if (!doc) break;
+            add(doc);
+          } catch (failure) { setError(String(failure)); }
+        }
+      } else if (id === "open") {
+        setStatus("Opening document…");
+        const doc = await desktop.open();
+        if (doc) add(doc); else setStatus("Open cancelled");
+      } else if (target && id === "close") {
+        if (dirty(target) && !await desktop.discard()) return;
+        await desktop.close(target.id);
+        const remaining = tabs.filter(t => t.id !== target.id);
+        setTabs(remaining);
+        if (target.id === activeId) {
+          const next = remaining[Math.min(tabs.indexOf(target), remaining.length - 1)];
+          if (next) focusTab(next.id);
+          else { activate(""); requestAnimationFrame(() => document.getElementById("open-document")?.focus()); }
+        }
+        setStatus("Closed " + target.name);
+      } else if (target && (id === "save" || id === "export")) {
+        setStatus(id === "save" ? "Saving Markdown…" : "Exporting Markdown package…");
+        const saved = await desktop.save(target.id, target.kind === "markdown" ? target.draft : null);
+        if (!saved) { setStatus("Save cancelled"); return; }
+        if (target.kind === "markdown") change(target.id, { name: saved, text: target.draft });
+        setStatus("Saved " + saved);
+      }
+    } catch (err) { setError(String(err)); setStatus("Operation failed"); }
+    finally {
+      locked.current = false; setBusy(false);
+      if (quitPending.current) { quitPending.current = false; setTimeout(() => dispatch.current("quit"), 0); }
+      else if (hasPending.current) { hasPending.current = false; setTimeout(() => dispatch.current("pending"), 0); }
+    }
+  }
+  dispatch.current = (id, target) => { void run(id, target); };
+
+  useEffect(() => {
+    let disposed = false;
+    const off: Array<() => void> = [];
+    async function connect() {
+      const subscriptions = await Promise.all([
+        listen<ActionId | "quit">("workspace-action", e => dispatch.current(e.payload)),
+        listen("pending-documents", () => dispatch.current("pending")),
+      ]);
+      if (disposed) { subscriptions.forEach(fn => fn()); return; }
+      off.push(...subscriptions);
+      const registry = await desktop.ready();
+      if (!disposed) { setActions(registry); dispatch.current("pending"); }
+    }
+    connect().catch(err => setError(String(err)));
+    return () => { disposed = true; off.forEach(fn => fn()); };
+  }, []);
+
+  useEffect(() => {
+    if (actions.length) desktop.enable(enabledKey ? enabledKey.split(",") as ActionId[] : []).catch(err => setError(String(err)));
+  }, [actions, enabledKey]);
+  const openButton = <button id="open-document" className="primary" disabled={!actions.length || !enabled.includes("open")}
+    onClick={() => dispatch.current("open")}>{name("open") || "Open document…"}</button>;
+
+  return <main>
+    <header>
+      <div className="brand"><span className="brand-mark" aria-hidden="true">A</span><span>Azeo <strong>Document Studio</strong></span></div>
+      {active && <div className="tools">{openButton}
+        <button disabled={busy} onClick={() => dispatch.current(active.kind === "pdf" ? "export" : "save")}>
+          {name(active.kind === "pdf" ? "export" : "save")}</button>
+      </div>}
+    </header>
+    {active ? <>
+      <div className="tab-bar">
+        <div role="tablist" aria-label="Documents">{tabs.map((tab, i) =>
+          <button role="tab" key={tab.id} id={"tab-" + tab.id} aria-selected={tab.id === activeId}
+            aria-controls={tab.id === activeId ? "document-panel" : undefined}
+            tabIndex={tab.id === activeId ? 0 : -1} title={tab.name} draggable={!busy}
+            onDragStart={e => { drag.current = tab.id; e.dataTransfer.setData("text/plain", tab.id); }}
+            onDragOver={e => { if (drag.current) e.preventDefault(); }} onDragEnd={() => { drag.current = ""; }}
+            onDrop={e => { e.preventDefault(); const from = tabs.find(t => t.id === drag.current); drag.current = "";
+              if (!from || from === tab || busy) return; const sorted = tabs.filter(t => t !== from); sorted.splice(i, 0, from); setTabs(sorted); }}
+            onClick={() => { if (!busy) activate(tab.id); }} onAuxClick={e => { if (e.button === 1) dispatch.current("close", tab); }}
+            onKeyDown={e => {
+              if (busy) return;
+              const next = { ArrowLeft: (i + tabs.length - 1) % tabs.length, ArrowRight: (i + 1) % tabs.length, Home: 0, End: tabs.length - 1 }[e.key];
+              if (next !== undefined) { e.preventDefault(); focusTab(tabs[next].id); }
+              if (e.key === "Delete") { e.preventDefault(); dispatch.current("close", tab); }
+            }}>
+            <span className="type">{tab.kind === "pdf" ? "PDF" : "MD"}</span><span className="tab-name">{tab.name}</span>
+            {dirty(tab) && <span aria-label="Unsaved changes" className="dirty">●</span>}
+          </button>)}</div>
+        <button className="close-tab" disabled={busy} aria-label="Close active tab" title="Close active tab" onClick={() => dispatch.current("close")}>×</button>
+      </div>
+      <section role="tabpanel" id="document-panel" aria-labelledby={"tab-" + active.id}>
+        {active.kind === "pdf" ? <PdfView tab={active} queue={renders} change={patch => change(active.id, patch)} /> :
+          <div className="editor"><label htmlFor="source">Markdown source</label>
+            <textarea id="source" spellCheck={false} readOnly={busy} value={active.draft}
+              onChange={e => change(active.id, { draft: e.target.value })}/></div>}
+      </section>
+    </> : <section className="empty">
+      <div className="empty-sheet" aria-hidden="true"><i/><i/><i/></div>
+      <h1>Open a document</h1><p>Choose a local PDF or Markdown file.</p>{openButton}
+    </section>}
+    {error && <div className="error" role="alert">{error}</div>}
+    <footer><span role="status">{status}</span>{active && <span>{dirty(active) ? "Unsaved changes" : active.kind === "pdf" ? "PDF document" : "Markdown document"}</span>}</footer>
+  </main>;
+}
+
+createRoot(document.getElementById("root")!).render(<Workspace />);

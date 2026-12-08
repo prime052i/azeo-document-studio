@@ -1,0 +1,86 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Azeo native document model 1.0.0",
+  "type": "object",
+  "required": ["schema_version", "source_sha256", "native_engine", "render_engine", "markdown_path", "markdown_range_unit", "pages"],
+  "properties": {
+    "schema_version": {"const": "1.0.0"},
+    "source_sha256": {"$ref": "#/$defs/hash"},
+    "native_engine": {"$ref": "#/$defs/engine"},
+    "render_engine": {"$ref": "#/$defs/engine"},
+    "markdown_path": {"const": "document.md"},
+    "markdown_range_unit": {"const": "unicode_code_point"},
+    "pages": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/page"}}
+  },
+  "$defs": {
+    "hash": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "id": {"type": "string", "minLength": 1},
+    "positive": {"type": "number", "exclusiveMinimum": 0},
+    "range": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "integer", "minimum": 0}},
+    "box": {"type": "array", "minItems": 4, "maxItems": 4, "items": {"type": "number"}},
+    "engine": {
+      "type": "object",
+      "required": ["name", "version"],
+      "properties": {"name": {"type": "string"}, "version": {"type": "string"}}
+    },
+    "geometry": {
+      "type": "object",
+      "required": ["media_box", "crop_box", "rotation", "user_unit", "width", "height", "pdf_to_page"],
+      "properties": {
+        "media_box": {"$ref": "#/$defs/box"},
+        "crop_box": {"$ref": "#/$defs/box"},
+        "rotation": {"enum": [0, 90, 180, 270]},
+        "user_unit": {"$ref": "#/$defs/positive"},
+        "width": {"$ref": "#/$defs/positive"},
+        "height": {"$ref": "#/$defs/positive"},
+        "pdf_to_page": {"type": "array", "minItems": 6, "maxItems": 6, "items": {"type": "number"}}
+      }
+    },
+    "block": {
+      "type": "object",
+      "required": ["id", "type", "bbox", "markdown_range"],
+      "properties": {
+        "id": {"$ref": "#/$defs/id"},
+        "bbox": {"$ref": "#/$defs/box"},
+        "markdown_range": {"$ref": "#/$defs/range"}
+      },
+      "oneOf": [
+        {"required": ["text"], "properties": {"type": {"const": "native_line"}, "text": {"type": "string"}}},
+        {
+          "required": ["rows"],
+          "properties": {
+            "type": {"const": "detected_table"},
+            "rows": {"type": "array", "items": {"type": "array", "items": {"type": "string"}}}
+          }
+        }
+      ]
+    },
+    "image": {
+      "type": "object",
+      "required": ["id", "path", "sha256", "width_px", "height_px", "mime", "bbox", "markdown_range"],
+      "properties": {
+        "id": {"$ref": "#/$defs/id"},
+        "path": {"type": "string", "pattern": "^assets/page_[0-9]{4}\\.png$"},
+        "sha256": {"$ref": "#/$defs/hash"},
+        "width_px": {"type": "integer", "minimum": 1},
+        "height_px": {"type": "integer", "minimum": 1},
+        "mime": {"const": "image/png"},
+        "bbox": {"$ref": "#/$defs/box"},
+        "markdown_range": {"$ref": "#/$defs/range"}
+      }
+    },
+    "page": {
+      "type": "object",
+      "required": ["id", "number", "geometry", "blocks", "image_objects", "warnings", "page_image"],
+      "properties": {
+        "id": {"$ref": "#/$defs/id"},
+        "number": {"type": "integer", "minimum": 1},
+        "geometry": {"$ref": "#/$defs/geometry"},
+        "blocks": {"type": "array", "items": {"$ref": "#/$defs/block"}},
+        "image_objects": {"type": "integer", "minimum": 0},
+        "warnings": {"type": "array", "items": {"type": "string"}},
+        "page_image": {"$ref": "#/$defs/image"}
+      }
+    }
+  }
+}

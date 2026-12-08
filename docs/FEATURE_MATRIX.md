@@ -1,0 +1,62 @@
+# Capability matrix — Acrobat-class product target
+
+Status: B = baseline implemented, partial or limited as described; P = planned; R = research/SDK/platform dependency. 0.1 baseline entries have Linux core/API evidence unless UI-only. Platform-specific evidence appears on the relevant rows. Commercial-grade is a target, not current status.
+
+| ID | Feature | Status | Acceptance / limitation |
+|---|---|---|---|
+| PDF-01 | Open/render/navigate | B | PNG pages in browser and native Mac workspace, per-tab navigation |
+| PDF-02 | Zoom/pan/continuous/dual/fullscreen | P | smooth tile cache, fit and anchor |
+| PDF-03 | Text select/copy/search | P | native ranges, exact highlighting |
+| PDF-04 | Thumbnails/bookmarks/outline/layers | P | page and outline navigation, OCG visibility |
+| PDF-05 | Comments, highlights, shapes, stamps | P | standard PDF annotations roundtrip |
+| PDF-06 | Edit existing text and images | R | licensed fonts, stream correctness, explicit limitations |
+| PDF-07 | Advanced reflow/vector object editing | R | supported subset and visual equivalence |
+| PDF-08 | Insert/delete/reorder/rotate/extract | B | API reorder/extract/rotate; UI current-page rotation only |
+| PDF-09 | Merge, split, crop, resize | P | bookmarks/forms/metadata preservation policy |
+| PDF-10 | Watermark, header/footer, Bates | P | ranges, numbering, preview and undo |
+| PDF-11 | Compress/optimize/repair | P | quality settings and structural validation |
+| PDF-12 | Attachments/portfolios | R | safe extract, no auto execution |
+| PDF-13 | Links/actions/bookmark author | P | no dangerous actions by default |
+| PDF-14 | AcroForms fill/author/flatten | P | field validation, export/import data |
+| PDF-15 | XFA and complex interactive forms | R | supported subset; no arbitrary scripts |
+| PDF-16 | OCR/searchable PDF | P | language selection and hidden text alignment |
+| PDF-17 | Encryption/password/permissions | P | preserve restrictions, reject unsafe input |
+| PDF-18 | True permanent redaction/sanitize | P | independent forensic checks |
+| PDF-19 | Drawn e-signature | P | distinguish appearance from certificate |
+| PDF-20 | Digital signature/certification/validation | R | trust chain/revocation, timestamps |
+| PDF-21 | Accessibility tags/reading order | P | PDF/UA evaluation, screen reader |
+| PDF-22 | PDF/A, PDF/X, preflight/color | R | external validator, ICC/profile handling |
+| PDF-23 | Compare text and visual differences | P | alignment across changed page counts |
+| PDF-24 | Scan/import camera and scanner | R | native scanner APIs or imported images |
+| MD-01 | Markdown source open/edit/save | B | browser and native source editor, system text undo, native Save As |
+| MD-02 | Preview headings/tables/code | B | basic safe preview, images/links disabled |
+| MD-03 | WYSIWYG/split/outline | P | loss-aware AST, bidirectional scroll |
+| MD-04 | Math/diagrams/citations | P | safe render and references |
+| MD-05 | Visual table and asset editor | P | native clipboard, relative assets |
+| MD-06 | Git diff, versions, project library | P | conflict detection and history |
+| CV-01 | PDF → Markdown | B | ZIP with native line/table bounds, Markdown ranges, hashed page PNGs and source PDF. macOS ARM64 core/API and Chrome export verified ([evidence](evidence/milestone-0.2.md)) |
+| CV-02 | PDF → Word | B | text lines/tables or page images, not faithful layout |
+| CV-03 | PDF → Excel | B | detected tables as strings, no original formulas |
+| CV-04 | PDF → PowerPoint | B | page images + optional native text notes, not editable slides |
+| CV-05 | PDF → HTML/EPUB/JSON/CSV | P | JSON included in MD package only |
+| CV-06 | Markdown → PDF | B | basic heading/text PDF or browser print; no math/assets |
+| CV-07 | Markdown → DOCX/PPTX/XLSX/HTML/EPUB | P | explicit target semantics and adapter |
+| CV-08 | Office → PDF and Markdown | P | safe Office/LibreOffice/MarkItDown adapters |
+| CV-09 | Legacy Office/ODF/RTF/TXT | R | format and engine support validation |
+| CV-10 | Extract original images/vector figures | P | region render and asset provenance |
+| CV-11 | Advanced tables/equations/reading order | P | independent gold labels and review |
+| CV-12 | Batch/multi-engine routing/quality report | P | partial/cancel/retry and reproducible manifest |
+| PR-01 | Markdown browser print | B | browser dialog only; no platform verification |
+| PR-02 | Native PDF print/page setup | P | accurate preview and printer capabilities |
+| PR-03 | N-up/booklet/poster/duplex/trays | P | correct imposition and spooler tests |
+| PR-04 | Report templates/PDF publishing | P | fonts, pagination, TOC/captions |
+| PR-05 | System virtual PDF printer | R | separate signed OS integration |
+| APP-01 | Local UI | B | browser shell and local macOS ARM64 development bundle |
+| APP-02 | Native desktop UI/tabs/docks/themes | B | Tauri/React tabs, menus, dialogs, light theme and responsive PDF page dock on macOS ARM64. Windows, dark theme and assistive-technology qualification pending. [Evidence](evidence/milestone-0.3.md) |
+| APP-03 | Offline library/search/AI-ready package | P | local storage, clear history, policy |
+| APP-04 | AI/MCP/REST/plugins | P | optional, consent and scoped capabilities |
+| APP-05 | Collaboration/review/shared comments | R | offline first, explicit sync, conflict resolution |
+| APP-06 | Signed installs/updates/enterprise deployment | P | platform build/sign/notarization |
+| APP-07 | Worker isolation/security/large documents | P | resource and fuzz qualification |
+
+Missing features are deliberate roadmap items, not hidden behind fake enabled UI. Acrobat online services, proprietary AI/cloud APIs, enterprise rights management and proprietary workflows are not promised without separate research and licensing.

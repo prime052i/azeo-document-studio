@@ -1,0 +1,30 @@
+# Native desktop workspace
+
+The Tauri 2 development shell opens up to eight local PDF and UTF-8 Markdown documents. Each tab keeps its page, zoom or draft. The File menu and toolbar open native file panels. PDF export calls the same versioned Markdown package adapter as the browser. Markdown Save As writes a separate file. The default PDF viewer offers page navigation and fit modes. Browser preview, Office exports and browser print remain available via the repository's Python entry point.
+
+## Build and run
+
+Use an architecture-matched Python 3.10–3.14 virtual environment, stable Rust and Node 22.12 or newer. macOS requires the Apple command-line developer tools and SDK. Windows requires the MSVC C++ build tools, Windows SDK and WebView2 runtime. The Python bundler runs on the target operating system and CPU. The repository's Mac verification used Apple Silicon.
+
+From the repository root with the Python environment activated, run
+
+```sh
+python -m pip install -e ".[desktop-build,dev]"
+python apps/desktop/engine/build.py
+cd apps/desktop
+npm ci
+npm run desktop
+```
+
+The shell embeds its compiled React assets. The PDF adapter is a sibling executable packaged with Python, PDFium and the extraction libraries. The installed app can run offline without a Python installation. Rebuild the adapter after changing the Python conversion code. To build an application bundle on macOS, run `npm run bundle -- --bundles app` from this directory. The CLI prints the output path. Signing for distribution and installer qualification have separate release gates.
+
+## Working with documents
+
+- Use File → Open document or Cmd/Ctrl+O. The app also accepts local filenames as launch arguments.
+- Use the tab strip or Ctrl+Tab to switch documents. In the focused tab strip, Left/Right and Home/End move focus and selection. Delete closes the focused tab. Drag a tab to reorder it.
+- In the focused PDF canvas, use Page Up/Down and Home/End. Export Markdown package writes a ZIP containing the original PDF, page evidence and the 0.2 source map.
+- Edit Markdown as UTF-8 source and use Cmd/Ctrl+S to choose a destination. Open source files are protected. Closing an edited tab or quitting with unsaved work prompts for confirmation. Crash recovery remains a later milestone.
+
+## Verification
+
+Build the adapter and frontend first. Run `cargo test --locked --features custom-protocol` in `src-tauri` for host file and session checks. An opt-in `native-smoke` feature drives a real webview with synthetic documents. The feature exists only in test builds. The manual desktop CI workflow contains the OS-specific commands. [Milestone evidence](../../docs/evidence/milestone-0.3.md) · [Manual workflow](../../.github/workflows/desktop.yml)

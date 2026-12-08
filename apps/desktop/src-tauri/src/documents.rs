@@ -1,0 +1,343 @@
+use serde::Serialize;
+use std::{
+    collections::HashMap,
+    fs::File,
+    io::{self, Read, Write},
+    path::{Path, PathBuf},
+    process::{Command, Stdio},
+    sync::{Arc, Mutex},
+    thread,
+    time::{Duration, Instant},
+};
+use tempfile::{NamedTempFile, TempDir};
+
+const MAX_PDF: u64 = 50 * 1024 * 1024;
+pub const MAX_MARKDOWN: usize = 2 * 1024 * 1024;
+const MAX_TABS: usize = 8;
+
+#[derive(Clone, Copy, Serialize, PartialEq)]
+#[serde(rename_all = "lowercase")]
+pub enum Kind {
+    Pdf,
+    Markdown,
+}
+
+#[derive(Serialize)]
+pub struct Opened {
+    pub id: String,
+    pub name: String,
+    pub kind: Kind,
+    pub pages: usize,
+    pub text: Option<String>,
+}
+
+#[derive(Clone)]
+pub struct Document {
+    pub name: String,
+    pub kind: Kind,
+    pub pages: usize,
+    pub origin: PathBuf,
+    // Dropping the last handle removes the private snapshot.
+    folder: Arc<TempDir>,
+}
+
+#[derive(Default)]
+pub struct Documents {
+    entries: HashMap<String, Arc<Document>>,
+    next: u64,
+}
+
+pub type Sessions = Mutex<Documents>;
+
+fn extension(path: &Path) -> String {
+    path.extension()
+        .and_then(|s| s.to_str())
+        .unwrap_or("")
+        .to_ascii_lowercase()
+}
+
+pub fn markdown_path(path: &Path) -> bool {
+    matches!(extension(path).as_str(), "md" | "markdown")
+}
+
+pub fn display_name(path: &Path) -> Result<String, String> {
+    path.file_name()
+        .map(|s| s.to_string_lossy().into_owned())
+        .ok_or("Invalid filename".into())
+}
+
+impl Documents {
+    pub fn insert(&mut self, document: Document, text: Option<String>) -> Result<Opened, String> {
+        if self.entries.len() >= MAX_TABS {
+            return Err("Close a tab before opening another document (8 maximum).".into());
+        }
+        self.next += 1;
+        let id = self.next.to_string();
+        let opened = Opened {
+            id: id.clone(),
+            name: document.name.clone(),
+            kind: document.kind,
+            pages: document.pages,
+            text,
+        };
+        self.entries.insert(id, Arc::new(document));
+        Ok(opened)
+    }
+    pub fn get(&self, id: &str) -> Result<Arc<Document>, String> {
+        self.entries
+            .get(id)
+            .cloned()
+            .ok_or("This tab is closed.".into())
+    }
+    pub fn close(&mut self, id: &str) {
+        self.entries.remove(id);
+    }
+
+    pub fn rebind_saved_markdown(&mut self, id: &str, path: PathBuf) {
+        if let Some(doc) = self.entries.get_mut(id) {
+            if doc.kind == Kind::Markdown {
+                let doc = Arc::make_mut(doc);
+                doc.name = path
+                    .file_name()
+                    .unwrap_or_default()
+                    .to_string_lossy()
+                    .into_owned();
+                doc.origin = path.canonicalize().unwrap_or(path);
+            }
+        }
+    }
+
+    pub fn check_destination(&self, destination: &Path) -> Result<(), String> {
+        if destination.exists() {
+            let path = destination
+                .canonicalize()
+                .map_err(|_| "Cannot resolve the destination.")?;
+            if self.entries.values().any(|d| d.origin == path) {
+                return Err("Choose a separate file to preserve the open original.".into());
+            }
+        }
+        Ok(())
+    }
+}
+
+pub fn snapshot(path: &Path) -> Result<(Document, Option<String>), String> {
+    let name = display_name(path)?;
+    let kind = match extension(path).as_str() {
+        "pdf" => Kind::Pdf,
+        "md" | "markdown" => Kind::Markdown,
+        _ => return Err("Choose a PDF or a UTF-8 Markdown document.".into()),
+    };
+    let origin = path
+        .canonicalize()
+        .map_err(|_| "The selected file is unavailable.")?;
+    let info = origin
+        .metadata()
+        .map_err(|_| "Cannot inspect the selected file.")?;
+    let limit = if kind == Kind::Pdf {
+        MAX_PDF
+    } else {
+        MAX_MARKDOWN as u64
+    };
+    if !info.is_file() || info.len() > limit {
+        return Err(
+            "Choose a regular file within the size limit (50 MiB PDF, 2 MiB Markdown).".into(),
+        );
+    }
+    let folder = tempfile::Builder::new()
+        .prefix("azeo-tab-")
+        .tempdir()
+        .map_err(|_| "Cannot create a local session.")?;
+    let mut doc = Document {
+        name,
+        origin,
+        kind,
+        folder: Arc::new(folder),
+        pages: 0,
+    };
+    let file = File::open(&doc.origin).map_err(|_| "Cannot open the selected file.")?;
+    let mut bounded = file.take(limit + 1);
+    let text = if kind == Kind::Markdown {
+        let mut bytes = Vec::new();
+        bounded
+            .read_to_end(&mut bytes)
+            .map_err(|_| "Cannot read Markdown.")?;
+        if bytes.len() > MAX_MARKDOWN {
+            return Err("Markdown exceeds 2 MiB.".into());
+        }
+        Some(String::from_utf8(bytes).map_err(|_| "Markdown must be UTF-8.")?)
+    } else {
+        {
+            let mut copy = File::create(doc.folder.path().join("source.pdf"))
+                .map_err(|_| "Cannot store a local snapshot.")?;
+            if io::copy(&mut bounded, &mut copy).map_err(|_| "Cannot copy the selected PDF.")?
+                > limit
+            {
+                return Err("PDF exceeds 50 MiB.".into());
+            }
+        }
+        let count = doc.engine("inspect", 0, 8)?;
+        doc.pages = std::str::from_utf8(&count)
+            .ok()
+            .and_then(|s| s.parse().ok())
+            .filter(|n| (1..=100).contains(n))
+            .ok_or("PDF adapter returned an invalid page count.")?;
+        None
+    };
+    Ok((doc, text))
+}
+
+impl Document {
+    fn engine(&self, operation: &str, index: usize, limit: u64) -> Result<Vec<u8>, String> {
+        if self.kind != Kind::Pdf {
+            return Err("This command needs a PDF.".into());
+        }
+        let executable = std::env::current_exe().map_err(|_| "Cannot locate the application.")?;
+        let worker =
+            executable.with_file_name(format!("azeo-engine{}", std::env::consts::EXE_SUFFIX));
+        let output = NamedTempFile::new_in(self.folder.path())
+            .map_err(|_| "Cannot allocate a local output.")?;
+        let mut command = Command::new(worker);
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            command.creation_flags(0x08000000); // CREATE_NO_WINDOW
+        }
+        let mut child = command
+            .args(["1", operation])
+            .arg(self.folder.path().join("source.pdf"))
+            .arg(output.path())
+            .arg(index.to_string())
+            .current_dir(self.folder.path())
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .map_err(|_| {
+                "Cannot start the bundled PDF adapter. Rebuild the desktop application."
+            })?;
+        let deadline = Instant::now() + Duration::from_secs(120);
+        loop {
+            match child.try_wait() {
+                Ok(Some(status)) if status.success() => break,
+                Ok(Some(status)) if status.code() == Some(3) => {
+                    return Err("Encrypted PDFs are unsupported.".into())
+                }
+                Ok(Some(_)) => {
+                    return Err(
+                        "PDF processing failed. Check the document and its size limits.".into(),
+                    )
+                }
+                Ok(None) if Instant::now() < deadline => thread::sleep(Duration::from_millis(30)),
+                _ => {
+                    let _ = child.kill();
+                    let _ = child.wait();
+                    return Err("The PDF adapter stopped responding.".into());
+                }
+            }
+        }
+        let mut bytes = Vec::new();
+        File::open(output.path())
+            .and_then(|file| file.take(limit + 1).read_to_end(&mut bytes))
+            .map_err(|_| "Cannot read the adapter output.")?;
+        if bytes.is_empty() || bytes.len() as u64 > limit {
+            return Err("The adapter output exceeded its bounds or was empty.".into());
+        }
+        Ok(bytes)
+    }
+    pub fn render(&self, index: usize) -> Result<Vec<u8>, String> {
+        if index >= self.pages {
+            return Err("Page is outside this document.".into());
+        }
+        self.engine("render", index, 48 * 1024 * 1024)
+    }
+    pub fn export(&self) -> Result<Vec<u8>, String> {
+        self.engine("export", 0, 130 * 1024 * 1024)
+    }
+}
+
+#[derive(PartialEq)]
+pub struct OutputState(Option<(u64, std::time::SystemTime)>);
+
+impl OutputState {
+    pub fn inspect(path: &Path) -> Result<Self, String> {
+        match path.symlink_metadata() {
+            Ok(meta) if meta.is_file() => Ok(Self(Some((
+                meta.len(),
+                meta.modified()
+                    .map_err(|_| "Cannot inspect output modification time.")?,
+            )))),
+            Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(Self(None)),
+            _ => Err("Choose a regular output file.".into()),
+        }
+    }
+}
+
+pub fn save_atomic(path: &Path, bytes: &[u8], confirmed: &OutputState) -> Result<(), String> {
+    let folder = path.parent().ok_or("Invalid destination.")?;
+    let mut output =
+        NamedTempFile::new_in(folder).map_err(|_| "Cannot write to the selected folder.")?;
+    output
+        .write_all(bytes)
+        .and_then(|_| output.as_file().sync_all())
+        .map_err(|_| "Could not complete the output file.")?;
+    if &OutputState::inspect(path)? != confirmed {
+        return Err("The destination changed. Choose it again.".into());
+    }
+    if confirmed.0.is_none() {
+        output.persist_noclobber(path)
+    } else {
+        output.persist(path)
+    }
+    .map_err(|_| "Could not replace the selected output file.")?;
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::fs;
+
+    #[test]
+    fn markdown_sessions_preserve_sources_and_limit_tabs() {
+        let directory = tempfile::tempdir().unwrap();
+        let original = directory.path().join("notes.md");
+        fs::write(&original, "A\r\nβ\n").unwrap();
+        let mut sessions = Documents::default();
+        for _ in 0..MAX_TABS {
+            let (doc, text) = snapshot(&original).unwrap();
+            assert_eq!(text.as_deref(), Some("A\r\nβ\n"));
+            sessions.insert(doc, text).unwrap();
+        }
+        let (extra, text) = snapshot(&original).unwrap();
+        assert!(sessions.insert(extra, text).is_err());
+        assert!(sessions.check_destination(&original).is_err());
+        let copy = directory.path().join("copy.md");
+        sessions.check_destination(&copy).unwrap();
+        let state = OutputState::inspect(&copy).unwrap();
+        save_atomic(&copy, b"Edited", &state).unwrap();
+        sessions.rebind_saved_markdown("1", copy.clone());
+        assert_eq!(sessions.get("1").unwrap().name, "copy.md");
+        assert!(sessions.check_destination(&copy).is_err());
+        sessions.close("1");
+        assert!(sessions.get("1").is_err());
+        assert_eq!(fs::read_to_string(original).unwrap(), "A\r\nβ\n");
+        assert_eq!(fs::read_to_string(copy).unwrap(), "Edited");
+    }
+
+    #[test]
+    fn changed_destinations_and_invalid_markdown_are_reported() {
+        let directory = tempfile::tempdir().unwrap();
+        let target = directory.path().join("notes.md");
+        let absent = OutputState::inspect(&target).unwrap();
+        fs::write(&target, "another writer").unwrap();
+        assert!(save_atomic(&target, b"new", &absent).is_err());
+        let before = OutputState::inspect(&target).unwrap();
+        fs::write(&target, "changed").unwrap();
+        assert!(save_atomic(&target, b"new", &before).is_err());
+        let confirmed = OutputState::inspect(&target).unwrap();
+        save_atomic(&target, b"new", &confirmed).unwrap();
+        assert_eq!(fs::read_to_string(&target).unwrap(), "new");
+        fs::write(&target, [0xff]).unwrap();
+        assert!(snapshot(&target).is_err());
+    }
+}

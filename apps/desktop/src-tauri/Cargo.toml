@@ -1,0 +1,25 @@
+[package]
+name = "azeo-desktop"
+version = "0.1.0"
+edition = "2021"
+publish = false
+build = "build.rs"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+rfd = { version = "0.15", features = ["common-controls-v6"] }
+serde = { version = "1", features = ["derive"] }
+tempfile = "3"
+serde_json = { version = "1", optional = true }
+
+[features]
+custom-protocol = ["tauri/custom-protocol"]
+native-smoke = ["dep:objc2", "dep:objc2-app-kit", "dep:objc2-foundation", "dep:serde_json"]
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = { version = "0.6", optional = true }
+objc2-app-kit = { version = "0.3", default-features = false, features = ["NSAlert", "NSWindow", "NSSavePanel", "NSApplication", "NSEvent", "NSMenu", "NSGraphicsContext"], optional = true }
+objc2-foundation = { version = "0.3", optional = true, default-features = false, features = ["NSString", "NSGeometry"] }

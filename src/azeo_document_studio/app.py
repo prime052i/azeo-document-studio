@@ -1,0 +1,77 @@
+"""Loopback-only development UI. Requests require an ephemeral session token."""
+from pathlib import Path
+from io import BytesIO
+import secrets, logging, tempfile, uuid, os, threading
+from fastapi import FastAPI, UploadFile, File, Header, HTTPException, Depends
+from fastapi.responses import HTMLResponse, Response, JSONResponse
+from pydantic import BaseModel
+from markdown_it import MarkdownIt
+from . import core
+
+log=logging.getLogger(__name__)
+app=FastAPI(title='Azeo Document Studio',version='0.1.0',docs_url=None,redoc_url=None,openapi_url=None)
+TOKEN=secrets.token_urlsafe(32)
+WORK=tempfile.TemporaryDirectory(prefix='azeo-studio-')
+ROOT=Path(WORK.name)
+WEB=Path(__file__).parent/'web'
+LOCK=threading.RLock()
+
+def auth(x_azeo_token:str=Header(default='')):
+    if not secrets.compare_digest(x_azeo_token,TOKEN):raise HTTPException(403,'Invalid session')
+
+def data(id:str):
+    try: key=str(uuid.UUID(id))
+    except ValueError:raise HTTPException(404,'Unknown document')
+    path=ROOT/(key+'.pdf')
+    if not path.is_file():raise HTTPException(404,'Unknown document')
+    return path.read_bytes()
+
+@app.exception_handler(ValueError)
+async def invalid(request,exc):return JSONResponse({'detail':str(exc)},status_code=400)
+
+@app.get('/',response_class=HTMLResponse)
+def home():
+    return HTMLResponse((WEB/'index.html').read_text().replace('__SESSION_TOKEN__',TOKEN),headers={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'"})
+
+@app.post('/api/documents',dependencies=[Depends(auth)])
+def upload(file:UploadFile=File(...)):
+    raw=file.file.read(core.MAX_BYTES+1); r=core.inspect(raw)
+    with LOCK:
+        if len(list(ROOT.glob('*.pdf')))>=8:raise HTTPException(429,'Session document limit reached; restart studio')
+        id=str(uuid.uuid4()); (ROOT/(id+'.pdf')).write_bytes(raw)
+    return {'id':id,'pages':len(r.pages),'name':Path(file.filename or 'document.pdf').name}
+
+@app.delete('/api/documents/{id}',dependencies=[Depends(auth)])
+def delete(id:str):
+    data(id); (ROOT/(str(uuid.UUID(id))+'.pdf')).unlink(missing_ok=True);return {'deleted':True}
+
+@app.get('/api/documents/{id}/page/{index}',dependencies=[Depends(auth)])
+def page(id:str,index:int):return Response(core.render(data(id),index),media_type='image/png')
+
+@app.get('/api/documents/{id}/text',dependencies=[Depends(auth)])
+def text(id:str):
+    p=core.extract(data(id));return {'pages':p,'markdown':core.markdown(p)}
+
+@app.get('/api/documents/{id}/export/{fmt}',dependencies=[Depends(auth)])
+def export(id:str,fmt:str,mode:str='editable'):
+    result,ext=core.convert(data(id),fmt,mode);return Response(result,media_type='application/octet-stream',headers={'Content-Disposition':f'attachment; filename="document.{ext}"'})
+
+class PageOp(BaseModel):
+    indices:list[int]; rotation:int=0
+@app.post('/api/documents/{id}/organize',dependencies=[Depends(auth)])
+def organize(id:str,op:PageOp):return Response(core.manipulate(data(id),op.indices,op.rotation),media_type='application/pdf')
+
+class MarkdownInput(BaseModel):
+    text:str
+@app.post('/api/markdown/preview',dependencies=[Depends(auth)])
+def preview(body:MarkdownInput):
+    if len(body.text)>200_000:raise ValueError('Markdown too large')
+    return {'html':MarkdownIt('commonmark',{'html':False}).enable('table').render(body.text)}
+@app.post('/api/markdown/pdf',dependencies=[Depends(auth)])
+def md_pdf(body:MarkdownInput):return Response(core.markdown_pdf(body.text),media_type='application/pdf')
+
+def main():
+    import uvicorn, webbrowser
+    logging.basicConfig(level=logging.INFO)
+    threading.Timer(1,lambda:webbrowser.open('http://127.0.0.1:8765')).start()
+    uvicorn.run(app,host='127.0.0.1',port=8765,access_log=False)
