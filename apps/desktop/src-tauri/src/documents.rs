@@ -387,6 +387,7 @@ impl Document {
             return Err(match status.code() {
                 Some(3) => "Encrypted PDFs are unsupported.",
                 Some(4) => "Forms and signed PDFs are read-only in the page editor.",
+                Some(7) => "Object edit unavailable. Choose a supported occurrence and printable text that fits the original width.",
                 Some(6) => "OCR found no additional text.",
                 Some(5) => "This edit cannot preserve all catalog or navigation features.",
                 _ if operation.starts_with("print-") => "Print preparation failed. Check page ranges, supported fonts, interactive forms and document limits.",
@@ -484,6 +485,12 @@ impl Document {
             viewer: Arc::default(),
             ..self.clone()
         })
+    }
+    pub fn objects(&self, index: usize, job: &Job) -> Result<Vec<u8>, String> {
+        if index >= self.pages {
+            return Err("Page is outside this document.".into());
+        }
+        self.engine("objects", index, 512 * 1024, job)
     }
     pub fn render(&self, index: usize, job: &Job) -> Result<Vec<u8>, String> {
         if index >= self.pages {

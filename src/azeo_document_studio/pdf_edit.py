@@ -1,5 +1,6 @@
 """Non-destructive page edits. Viewer rectangles use fractions of the displayed crop."""
 from dataclasses import dataclass
+from hashlib import sha256
 from io import BytesIO
 from math import isfinite
 from typing import Literal, Mapping
@@ -9,6 +10,7 @@ from pypdf.annotations import Highlight, Text
 from pypdf.generic import (ArrayObject, DictionaryObject, FloatObject, NameObject,
                            RectangleObject, TextStringObject)
 
+from .pdf_objects import ObjectEdit, replace_object
 from .document_model import Box, PageGeometry
 from .native_pdf import MAX_BYTES, MAX_PAGES, inspect
 
@@ -50,7 +52,7 @@ class Recognize:
     language: str
 
 
-Edit = Rotate | RegionEdit | Arrange | Merge | Recognize
+Edit = Rotate | RegionEdit | Arrange | Merge | Recognize | ObjectEdit
 
 
 def parse_edit(spec: Mapping[str, object]) -> Edit:
@@ -70,6 +72,17 @@ def parse_edit(spec: Mapping[str, object]) -> Edit:
     page = spec.get("page")
     if type(page) is not int:
         raise ValueError("A valid page index is required")
+    if kind in ("text-object", "image-object"):
+        key = spec.get("object_id")
+        if not isinstance(key, str) or len(key)>100:
+            raise ValueError("Choose an object on the current page")
+        if kind == "text-object" and set(spec)=={"kind","page","object_id","text"} and isinstance(spec["text"],str):
+            return ObjectEdit(kind, page, key, text=spec["text"])
+        rect = spec.get("rect")
+        if (kind == "image-object" and set(spec)=={"kind","page","object_id","rect"} and isinstance(rect,list)
+                and len(rect)==4 and all(type(n) in (float,int) for n in rect)):
+            return ObjectEdit(kind, page, key, rect=tuple(rect))
+        raise ValueError("Invalid object edit")
     if kind == "rotate" and set(spec) == {"kind", "page", "degrees"} and type(spec["degrees"]) is int:
         return Rotate(page, spec["degrees"])
     if kind in ("crop", "note", "highlight") and set(spec) <= {"kind", "page", "rect", "text"}:
@@ -227,7 +240,13 @@ def apply_edit(data: bytes, edit: Edit, additional: bytes | None = None) -> byte
             raise ValueError("Choose distinct pages")
         return _written(_selection(reader, edit.pages))
     writer = PdfWriter(clone_from=reader)
-    if isinstance(edit, Merge):
+    if isinstance(edit, ObjectEdit):
+        if "/StructTreeRoot" in reader.root_object:
+            raise ValueError("Tagged documents require a structure-aware object editor")
+        if not 0 <= edit.page < len(writer.pages):
+            raise ValueError("Page is outside the document")
+        replace_object(writer.pages[edit.page],sha256(data).hexdigest(),edit)
+    elif isinstance(edit, Merge):
         if additional is None:
             raise ValueError("Select a second open PDF")
         second = _editable(additional)

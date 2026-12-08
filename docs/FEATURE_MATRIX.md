@@ -9,7 +9,7 @@ Status: B = baseline implemented, partial or limited as described; P = planned; 
 | PDF-03 | Text select/copy/search | B | Native macOS selection, plain-text copy and document-wide literal search with glyph highlights. [Evidence](evidence/milestone-0.4.md) |
 | PDF-04 | Thumbnails/bookmarks/outline/layers | B | Lazy thumbnails and local outline destinations. Layer visibility and bookmark editing pending. |
 | PDF-05 | Comments, highlights, shapes, stamps | B | Native editor and local API write standard text notes and highlights. Reopened and rendered on four page rotations. Shapes and stamps pending. [Evidence](evidence/milestone-0.6.md) |
-| PDF-06 | Edit existing text and images | R | licensed fonts, stream correctness, explicit limitations |
+| PDF-06 | Edit existing text and images | B | Replace an isolated ASCII text run within its original standard-font width or move and resize one image placement. Clipped or unsupported content stays read-only. [Evidence](evidence/milestone-0.18.md) |
 | PDF-07 | Advanced reflow/vector object editing | R | supported subset and visual equivalence |
 | PDF-08 | Insert/delete/reorder/rotate/extract | B | Native rotate, reorder and extract with revision history and Save As. Browser supports current-page rotation. |
 | PDF-09 | Merge, split, crop, resize | B | Native and API workflows append another open PDF, extract selected pages and crop the visible area. Protected forms/signatures and unsupported assembly structures are refused. Resize pending. |

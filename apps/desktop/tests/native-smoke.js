@@ -17,6 +17,29 @@
     const tabs = [...document.querySelectorAll("[role=tab]")];
     const pdf = tabs.find(t => t.textContent.includes("PDF"));
     const md = tabs.find(t => t.textContent.includes("MD"));
+    if (pdf?.textContent.includes("Object sample.pdf")) {
+      const button = label => [...document.querySelectorAll("button")].find(b => b.textContent === label);
+      const change = (el,v) => {
+        Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el),"value").set.call(el,v);
+        el.dispatchEvent(new Event(el.tagName==="SELECT" ? "change" : "input",{bubbles:true}));
+      };
+      button("Edit PDF").click();
+      await until(() => $(".pdf-editor select"),"open editor");
+      change($(".pdf-editor select"),"objects");
+      const input=()=>$(".pdf-editor input[maxlength='512']");
+      await until(()=>input()?.value==="CHANNEL 08","discover source text");
+      change(input(),"INPUT 04");
+      button("Apply object edit").click();
+      await until(()=>input()?.value==="INPUT 04" && !button("Undo PDF edit").disabled,"edited occurrence");
+      button("Undo PDF edit").click();
+      await until(()=>input()?.value==="CHANNEL 08" && !button("Redo PDF edit").disabled,"undo source edit");
+      button("Redo PDF edit").click();
+      await until(()=>input()?.value==="INPUT 04","redo source edit");
+      await invoke("smoke_select_export"); button("Save edited PDF as…").click();
+      await until(()=>$("footer [role=status]").textContent==="Saved Calibration-edited.pdf","saved object edit");
+      await invoke("smoke_result",{passed:true,detail:"Text occurrence edited, undone, redone and saved"});
+      return;
+    }
     if (pdf?.textContent.includes("Print sample.pdf")) {
       const button = label => [...document.querySelectorAll("button")].find(b => b.textContent === label);
       button("Print setup…").click();

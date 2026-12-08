@@ -7,7 +7,7 @@ import tempfile
 from zipfile import ZipFile
 
 
-def check(executable: Path, layout: bool = False, ocr: bool = False, tables: bool = False, equations: bool = False, word: bool = False, excel: bool = False, slides: bool = False, office: bool = False, printing: bool = False) -> None:
+def check(executable: Path, layout: bool = False, ocr: bool = False, tables: bool = False, equations: bool = False, word: bool = False, excel: bool = False, slides: bool = False, office: bool = False, printing: bool = False, objects: bool = False) -> None:
     fixture = Path(__file__).resolve().parents[3] / "tests/fixtures/native-map-0.1.zip"
     with ZipFile(fixture) as old, tempfile.TemporaryDirectory() as tmp:
         pdf = Path(tmp) / "fixture.pdf"
@@ -65,6 +65,19 @@ def check(executable: Path, layout: bool = False, ocr: bool = False, tables: boo
                     assert doc.tables[0].cell(0,1).text=="-0.82"
                 with ZipFile(result) as word_file:
                     assert word_file.read("customXml/azeo-source-map.xml")
+        if objects:
+            from contextlib import closing
+            import pypdfium2 as pdfium
+            sys.path.insert(0, str(fixture.parents[1]))
+            from object_samples import object_pages
+            pdf.write_bytes(object_pages())
+            subprocess.run([str(executable),"1","objects",str(pdf),str(result),"0"],check=True,timeout=120)
+            items = json.loads(result.read_bytes())
+            assert [item["kind"] for item in items]==["text","text","image","image"]
+            request.write_text(json.dumps({"kind":"text-object","page":0,"object_id":items[1]["id"],"text":"INPUT 04"}))
+            subprocess.run([str(executable),"1","edit",str(pdf),str(result),str(request)],check=True,timeout=120)
+            with closing(pdfium.PdfDocument(result.read_bytes())) as book, closing(book[0]) as page, closing(page.get_textpage()) as layer:
+                assert layer.get_text_bounded().splitlines()[:2]==["CHANNEL 08","INPUT 04"]
         if printing:
             from pypdf import PdfReader
             source = Path(tmp)/"report.md"
@@ -120,4 +133,4 @@ def check(executable: Path, layout: bool = False, ocr: bool = False, tables: boo
 
 
 if __name__ == "__main__":
-    check(Path(sys.argv[1]).resolve(), "--layout" in sys.argv[2:], "--ocr" in sys.argv[2:], "--tables" in sys.argv[2:], "--equations" in sys.argv[2:], "--word" in sys.argv[2:], "--excel" in sys.argv[2:], "--slides" in sys.argv[2:], "--office" in sys.argv[2:], "--print" in sys.argv[2:])
+    check(Path(sys.argv[1]).resolve(), "--layout" in sys.argv[2:], "--ocr" in sys.argv[2:], "--tables" in sys.argv[2:], "--equations" in sys.argv[2:], "--word" in sys.argv[2:], "--excel" in sys.argv[2:], "--slides" in sys.argv[2:], "--office" in sys.argv[2:], "--print" in sys.argv[2:], "--objects" in sys.argv[2:])

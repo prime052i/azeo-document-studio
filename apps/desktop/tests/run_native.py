@@ -67,6 +67,12 @@ def main() -> None:
             writer.append_pages_from_reader(PdfReader(BytesIO(drawing.getvalue())))
             writer.add_attachment("metadata.txt", b"reference")
             writer.write(pdf)
+        object_run = "--objects" in sys.argv[2:]
+        if object_run:
+            sys.path.insert(0, str(REPO/"tests"))
+            from object_samples import object_pages
+            pdf = work/"Object sample.pdf"
+            pdf.write_bytes(object_pages())
         print_run = "--print" in sys.argv[2:]
         if print_run:
             sys.path.insert(0,str(REPO/"tests"))
@@ -158,6 +164,12 @@ def main() -> None:
         if capture:
             shutil.copyfile(work / "editor.png", capture)
         if benchmark:
+            return
+        if object_run:
+            copy = PdfReader(work/"Calibration-edited.pdf")
+            assert copy.pages[0].extract_text().splitlines()[:2] == ["INPUT 04", "CHANNEL 08"]
+            assert copy.pages[1].extract_text().count("CHANNEL 08")==2
+            assert pdf.read_bytes()==pdf_source
             return
         if print_run:
             copy = PdfReader(work/"Review-print.pdf")

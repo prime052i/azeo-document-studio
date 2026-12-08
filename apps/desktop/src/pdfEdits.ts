@@ -1,5 +1,7 @@
 export type Region = [number, number, number, number];
 export type PdfEdit = { kind: "rotate"; page: number; degrees: number }
+  | { kind: "text-object"; page: number; object_id: string; text: string }
+  | { kind: "image-object"; page: number; object_id: string; rect: Region }
   | { kind: "crop"; page: number; rect: Region }
   | { kind: "note" | "highlight"; page: number; rect: Region; text: string }
   | { kind: "ocr"; language: string } | { kind: "arrange"; pages: number[] } | { kind: "merge" };

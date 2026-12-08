@@ -1,5 +1,7 @@
 import { Channel, invoke } from "@tauri-apps/api/core";
 
+import type { EditTool } from "./PdfEditBar";
+import type { EditableObject } from "./PdfObjectEditor";
 import type { PrintSettings, PrintDestination } from "./PrintPanel";
 import type { PdfEdit, PdfState } from "./pdfEdits";
 import type { MarkdownHistory } from "./markdownModel";
@@ -8,7 +10,7 @@ export type ActionId = "open" | "save" | "export" | "close" | "previousTab" | "n
 export type Action = { id: ActionId; label: string; shortcut: string };
 export type ExportProfile = "markdown" | "word-fixed" | "word-semantic" | "excel-us" | "excel-de" | "powerpoint" | "html" | "epub";
 export type Opened = { id: string; name: string; kind: "pdf" | "markdown"; pages: number; layout: boolean; ocr_languages: string[]; export_profiles: ExportProfile[]; text: string | null };
-export type Tab = Opened & PdfState & { editingPdf:boolean; draft: string; page: number; zoom: string; editorMode: "source" | "split" | "visual"; history: MarkdownHistory; assetRevision: number };
+export type Tab = Opened & PdfState & { editTool: EditTool; editingPdf:boolean; draft: string; page: number; zoom: string; editorMode: "source" | "split" | "visual"; history: MarkdownHistory; assetRevision: number };
 
 export type JobNotice = (id: number | null) => void;
 
@@ -28,6 +30,10 @@ export const desktop = {
   enable: (enabled: ActionId[]) => invoke<void>("enable_actions", { enabled }),
   open: (notice: JobNotice) => documentJob<Opened | null>("open_document", {}, notice),
   pending: (notice: JobNotice) => documentJob<Opened | null>("open_pending", {}, notice),
+  objects: async (id: string, revision: number, index: number): Promise<EditableObject[]> => {
+    const bytes = await invoke<ArrayBuffer>("editable_objects", {id,revision,index});
+    return JSON.parse(new TextDecoder().decode(bytes));
+  },
   render: (id: string, index: number) => invoke<ArrayBuffer>("render_page", { id, index }),
   editPdf: (id:string, revision:number, edit:PdfEdit, additional:string | undefined, notice: JobNotice) => documentJob<PdfState>("edit_pdf", {id,revision,edit,additional:additional ?? null}, notice),
   pdfHistory: (id:string, revision:number, redo:boolean) => invoke<PdfState>("pdf_history",{id,revision,redo}),

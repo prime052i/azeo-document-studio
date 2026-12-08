@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added occurrence-specific PDF text and image placement editing in both shells. Supported text uses the original font, and moving a shared image leaves other placements intact. [Object editing](docs/evidence/milestone-0.18.md)
+
 - Added Letter/A4 print sheets, page ranges, two-up and booklet layouts, Markdown report typesetting, and the macOS system print panel. Six system-printed PDF sides matched the reference pixels over the compared areas. [Print evidence](docs/evidence/milestone-0.17.md)
 
 - Added local DOCX, XLSX and PPTX text import to the Markdown editors. HTML and EPUB export the current draft, including unsaved edits. Three independently resaved Office documents produced EPUBs passing EPUBCheck. [Interchange evidence](docs/evidence/milestone-0.16.md)

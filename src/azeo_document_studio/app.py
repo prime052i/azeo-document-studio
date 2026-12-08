@@ -67,6 +67,12 @@ class PageOp(BaseModel):
 @app.post('/api/documents/{id}/organize',dependencies=[Depends(auth)])
 def organize(id:str,op:PageOp):return Response(core.manipulate(data(id),op.indices,op.rotation),media_type='application/pdf')
 
+@app.get("/api/documents/{id}/objects/{index}", dependencies=[Depends(auth)])
+def editable_objects(id: str, index: int):
+    from .pdf_objects import page_objects
+    return page_objects(data(id), index)
+
+
 class PdfEditRequest(BaseModel):
     edit: dict[str, object]
     additional_document_id: str | None = None

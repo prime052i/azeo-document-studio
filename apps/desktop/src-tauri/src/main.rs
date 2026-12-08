@@ -122,6 +122,30 @@ async fn render_page(
 }
 
 #[tauri::command]
+async fn editable_objects(
+    sessions: State<'_, Sessions>,
+    jobs: State<'_, Jobs>,
+    id: String,
+    revision: u64,
+    index: usize,
+) -> Result<tauri::ipc::Response, String> {
+    let doc = sessions
+        .lock()
+        .map_err(|_| "Session unavailable.")?
+        .pdf(&id, revision)?;
+    let mut job = jobs.submit(None)?;
+    let bytes = tauri::async_runtime::spawn_blocking(move || {
+        job.start()?;
+        let result = doc.objects(index, &job)?;
+        job.publish()?;
+        Ok::<_, String>(result)
+    })
+    .await
+    .map_err(|_| "Object inspection interrupted.")??;
+    Ok(tauri::ipc::Response::new(bytes))
+}
+
+#[tauri::command]
 async fn viewer_query(
     sessions: State<'_, Sessions>,
     id: String,
@@ -408,6 +432,7 @@ fn main() {
             render_page,
             printing::print_document,
             viewer_query,
+            editable_objects,
             pdf_commands::edit_pdf,
             pdf_commands::pdf_history,
             pdf_commands::save_pdf_copy,

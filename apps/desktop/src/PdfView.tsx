@@ -6,7 +6,8 @@ import { findMatches, type Bookmark, ViewerData } from "./viewerData";
 import { type Tab } from "./workspace";
 
 export function PdfView({ tab, change, data, others, busy, perform }: { tab: Tab; others:Tab[]; busy:boolean; perform:(op:PdfOperation) => void; data: ViewerData; change: (patch: Partial<Tab>) => void }) {
-  const [tool,setTool] = useState<EditTool>("rotate");
+  const tool = tab.editTool;
+  const setTool = (editTool: EditTool) => change({editTool});
   const [region,setRegion] = useState<Region>([0.1,0.1,0.9,0.9]);
   const [panel, setPanel] = useState("pages");
   const [showNav, setShowNav] = useState(false);

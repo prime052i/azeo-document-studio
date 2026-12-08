@@ -12,6 +12,7 @@ from azeo_document_studio.markdown_package import write_package
 from azeo_document_studio.native_pdf import MAX_BYTES, extract_document, inspect
 from azeo_document_studio.ocr_models import available_languages
 from azeo_document_studio.pdf_edit import Recognize, ReadOnlyPdf, UnsupportedCatalog, apply_edit, parse_edit
+from azeo_document_studio.pdf_objects import ObjectEditError
 from azeo_document_studio.pdf_renderer import render
 from azeo_document_studio.pdf_viewer import document_text, outline, page_layer, raster
 
@@ -109,6 +110,10 @@ def run(arguments: list[str]) -> None:
     elif operation in {"word-semantic", "word-fixed"}:
         from azeo_document_studio.word_export import fixed_document, semantic_document
         output = fixed_document(data) if operation == "word-fixed" else semantic_document(data)
+    elif operation == "objects":
+        from dataclasses import asdict
+        from azeo_document_studio.pdf_objects import page_objects
+        output = json.dumps([asdict(item) for item in page_objects(data, int(page_number))],allow_nan=False).encode("utf-8")
     elif operation == "render":
         output = render(data, int(page_number))
     elif operation in {"export", "export-layout"}:
@@ -123,6 +128,8 @@ if __name__ == "__main__":
         run(sys.argv[1:])
     except NoNewText:
         sys.exit(6)
+    except ObjectEditError:
+        sys.exit(7)
     except ReadOnlyPdf:
         sys.exit(4)
     except UnsupportedCatalog:

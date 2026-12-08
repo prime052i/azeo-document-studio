@@ -24,6 +24,18 @@ pub enum Edit {
         rect: [f64; 4],
         text: String,
     },
+    #[serde(rename = "text-object")]
+    TextObject {
+        page: usize,
+        object_id: String,
+        text: String,
+    },
+    #[serde(rename = "image-object")]
+    ImageObject {
+        page: usize,
+        object_id: String,
+        rect: [f64; 4],
+    },
     Arrange {
         pages: Vec<usize>,
     },
@@ -63,7 +75,22 @@ impl Edit {
             {
                 Ok(current)
             }
-            Edit::Crop { page, rect }
+            Edit::TextObject {
+                page,
+                object_id,
+                text,
+            } if *page < current
+                && object_id.len() <= 100
+                && (1..=512).contains(&text.len())
+                && text.bytes().all(|b| (32..=126).contains(&b)) =>
+            {
+                Ok(current)
+            }
+            Edit::ImageObject { object_id, .. } if object_id.len() > 100 => {
+                Err("Invalid object reference.".into())
+            }
+            Edit::ImageObject { page, rect, .. }
+            | Edit::Crop { page, rect }
             | Edit::Highlight { page, rect, .. }
             | Edit::Note { page, rect, .. }
                 if *page < current

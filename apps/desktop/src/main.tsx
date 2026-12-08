@@ -48,7 +48,7 @@ function Workspace() {
   }, [activeId, tabs]);
   function add(opened: Opened) {
     const imported = opened.kind === "markdown" && /\.(docx|xlsx|pptx)$/i.test(opened.name);
-    const tab: Tab = { ...opened, text: imported ? null : opened.text, draft: opened.text ?? "", page: 0, zoom: "fit", editorMode:"source", history:new MarkdownHistory(), assetRevision:0, revision:0, pdfDirty:false, canUndoPdf:false, canRedoPdf:false, editingPdf:false };
+    const tab: Tab = { ...opened, text: imported ? null : opened.text, draft: opened.text ?? "", page: 0, zoom: "fit", editorMode:"source", history:new MarkdownHistory(), assetRevision:0, revision:0, pdfDirty:false, canUndoPdf:false, canRedoPdf:false, editTool:"rotate", editingPdf:false };
     setTabs(current => [...current, tab]); focusTab(tab.id);
     setStatus(imported ? "Imported " + tab.name + " as Markdown" : "Opened " + tab.name);
   }
