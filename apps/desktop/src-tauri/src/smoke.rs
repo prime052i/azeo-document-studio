@@ -66,6 +66,20 @@ pub fn smoke_dismiss_sheet(window: WebviewWindow, discard: bool) -> Result<bool,
     Ok(true)
 }
 
+#[tauri::command]
+pub fn smoke_check_cancelled_export() -> Result<(), String> {
+    let root = std::env::var_os("AZEO_SMOKE_FOLDER").ok_or("Missing smoke folder")?;
+    if std::path::Path::new(&root)
+        .join("Calibration.zip")
+        .try_exists()
+        .map_err(|e| e.to_string())?
+    {
+        Err("Cancelled export created an output".into())
+    } else {
+        Ok(())
+    }
+}
+
 #[derive(Default)]
 pub struct ExportSelection(std::sync::atomic::AtomicBool);
 

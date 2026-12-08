@@ -37,6 +37,11 @@
       button("Edit PDF").click();
       await until(() => button("Rotate right"), "native PDF edit controls");
       const width = $(".paper").naturalWidth;
+      button("Rotate right").click();
+      await until(() => button("Cancel operation"), "cancellable edit");
+      button("Cancel operation").click();
+      await until(() => $("footer [role=status]").textContent === "Operation cancelled", "edit cancellation");
+      expect(!active.querySelector(".dirty") && $(".paper").naturalWidth === width, "cancel preserves PDF revision");
       await apply("Rotate right");
       expect(active.querySelector(".dirty") && $(".paper").naturalWidth !== width, "rotated visible revision");
       await apply("Undo PDF edit");
@@ -130,6 +135,12 @@
       await until(() => invoke("smoke_dismiss_sheet", {discard:false}), "native PDF save sheet");
       await until(() => $("[role=status]").textContent === "Save cancelled", "cancel PDF export");
     }
+    await invoke("smoke_select_export");
+    $(".tools button:last-child").click();
+    await until(() => $("footer button")?.textContent === "Cancel operation", "cancellable export");
+    $("footer button").click();
+    await until(() => $("[role=status]").textContent === "Operation cancelled", "export cancellation");
+    await invoke("smoke_check_cancelled_export");
     await invoke("smoke_select_export");
     $(".tools button:last-child").click();
     await until(() => $("[role=status]").textContent === "Saved Calibration.zip", "selected destination and package export");

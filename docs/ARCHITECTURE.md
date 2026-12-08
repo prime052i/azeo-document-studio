@@ -19,6 +19,8 @@ Native shell → Workspace UI / command registry → typed application services
 
 UI never accesses raw untrusted file paths or invokes shell strings. Use narrow commands with schema validation, opaque document/job/asset IDs, per-session capabilities. Worker has no network by default, temporary scoped inputs/outputs, memory/CPU/disk limits and kill-on-cancel. IPC via framed JSON or typed RPC over stdio/private socket, protocol version handshake, correlation ID, backpressure, deadline. Binary data via controlled file handles/cache, not base64 in huge JSON. No arbitrary file path from parser output.
 
+The native macOS host launches the frozen adapter using a fixed sandbox profile. Each invocation receives the selected snapshot and operation-specific file grants. A dedicated viewer belongs to each active PDF revision. One-shot jobs share two worker slots and eight waiting positions. Tickets are issued by the host, and a cancellation that wins before publication discards the private result. The scheduler lives in application state. [Implementation and limits](evidence/milestone-0.7.md)
+
 ## Repository layout
 
 The current Python application keeps its API in `app.py` and its compatibility entry points in `core.py`. `native_pdf.py` extracts the typed geometry and blocks defined in `document_model.py`. `markdown_package.py` writes their Markdown output and source map. See the [model and worker boundary decision](decisions/0001-native-document-model.md). Incremental target (do not create empty modules or migrate all at once):

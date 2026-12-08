@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 mod documents;
+mod jobs;
 mod markdown_assets;
 mod menus;
 mod pdf_commands;
@@ -7,8 +8,12 @@ mod pdf_history;
 #[cfg(feature = "native-smoke")]
 mod smoke;
 mod viewer;
+mod worker;
+#[cfg(target_os = "macos")]
+mod worker_limits;
 
 use documents::{Document, Documents, Kind, Opened, Sessions};
+use jobs::{Job, Jobs};
 use rfd::{AsyncFileDialog, AsyncMessageDialog, MessageButtons, MessageDialogResult};
 use std::{
     path::{Path, PathBuf},
@@ -17,6 +22,7 @@ use std::{
         Arc, Mutex,
     },
 };
+use tauri::ipc::JavaScriptChannelId;
 use tauri::{AppHandle, Emitter, Manager, State, WebviewWindow};
 
 #[derive(Default)]
@@ -30,10 +36,15 @@ fn session(sessions: &Sessions, id: &str) -> Result<Arc<Document>, String> {
     sessions.lock().map_err(|_| "Session unavailable.")?.get(id)
 }
 
-async fn open_path(sessions: &Sessions, path: PathBuf) -> Result<Opened, String> {
-    let (doc, text) = tauri::async_runtime::spawn_blocking(move || documents::snapshot(&path))
-        .await
-        .map_err(|_| "Open operation interrupted.")??;
+async fn open_path(sessions: &Sessions, path: PathBuf, mut job: Job) -> Result<Opened, String> {
+    let (job, doc, text) = tauri::async_runtime::spawn_blocking(move || {
+        job.start()?;
+        let (doc, text) = documents::snapshot(&path, &job)?;
+        Ok::<_, String>((job, doc, text))
+    })
+    .await
+    .map_err(|_| "Open operation interrupted.")??;
+    job.publish()?;
     sessions
         .lock()
         .map_err(|_| "Session unavailable.")?
@@ -44,6 +55,8 @@ async fn open_path(sessions: &Sessions, path: PathBuf) -> Result<Opened, String>
 async fn open_document(
     window: WebviewWindow,
     sessions: State<'_, Sessions>,
+    jobs: State<'_, Jobs>,
+    on_job: Option<JavaScriptChannelId>,
 ) -> Result<Option<Opened>, String> {
     let Some(selected) = AsyncFileDialog::new()
         .set_parent(&window)
@@ -54,15 +67,22 @@ async fn open_document(
     else {
         return Ok(None);
     };
-    open_path(&sessions, selected.path().to_owned())
-        .await
-        .map(Some)
+    open_path(
+        &sessions,
+        selected.path().to_owned(),
+        jobs.submit_window(&window, on_job)?,
+    )
+    .await
+    .map(Some)
 }
 
 #[tauri::command]
 async fn open_pending(
+    window: WebviewWindow,
     life: State<'_, Lifecycle>,
     sessions: State<'_, Sessions>,
+    jobs: State<'_, Jobs>,
+    on_job: Option<JavaScriptChannelId>,
 ) -> Result<Option<Opened>, String> {
     let path = life
         .pending
@@ -70,7 +90,9 @@ async fn open_pending(
         .map_err(|_| "Open queue unavailable.")?
         .pop();
     match path {
-        Some(path) => open_path(&sessions, path).await.map(Some),
+        Some(path) => open_path(&sessions, path, jobs.submit_window(&window, on_job)?)
+            .await
+            .map(Some),
         None => Ok(None),
     }
 }
@@ -80,11 +102,18 @@ async fn render_page(
     sessions: State<'_, Sessions>,
     id: String,
     index: usize,
+    jobs: State<'_, Jobs>,
 ) -> Result<tauri::ipc::Response, String> {
     let doc = session(&sessions, &id)?;
-    let data = tauri::async_runtime::spawn_blocking(move || doc.render(index))
-        .await
-        .map_err(|_| "Rendering interrupted.")??;
+    let mut job = jobs.submit(None)?;
+    let data = tauri::async_runtime::spawn_blocking(move || {
+        job.start()?;
+        let data = doc.render(index, &job)?;
+        job.publish()?;
+        Ok::<_, String>(data)
+    })
+    .await
+    .map_err(|_| "Rendering interrupted.")??;
     Ok(tauri::ipc::Response::new(data))
 }
 
@@ -139,6 +168,8 @@ async fn save_document(
     sessions: State<'_, Sessions>,
     id: String,
     text: Option<String>,
+    jobs: State<'_, Jobs>,
+    on_job: Option<JavaScriptChannelId>,
 ) -> Result<Option<String>, String> {
     let doc = session(&sessions, &id)?;
     let stem = Path::new(&doc.name)
@@ -178,19 +209,24 @@ async fn save_document(
         return Err("Use the file extension shown in the save dialog.".into());
     }
     let confirmed = documents::OutputState::inspect(&path)?;
-    let bytes = match text {
-        Some(value) => value.into_bytes(),
-        None => tauri::async_runtime::spawn_blocking(move || doc.export())
-            .await
-            .map_err(|_| "Export interrupted.")??,
-    };
     let name = documents::display_name(&path)?;
     let app = window.app_handle().clone();
+    let mut job = jobs.submit_window(&window, on_job)?;
     tauri::async_runtime::spawn_blocking(move || {
+        job.start()?;
+        let bytes = match text {
+            Some(value) => value.into_bytes(),
+            None => doc.export(&job)?,
+        };
         let store = app.state::<Sessions>();
         let mut docs = store.lock().map_err(|_| "Session unavailable.")?;
-        docs.get(&id)?;
+        if doc.kind == Kind::Pdf {
+            docs.pdf(&id, doc.revision)?;
+        } else {
+            docs.get(&id)?;
+        }
         docs.check_destination(&path)?;
+        job.publish()?;
         documents::save_atomic(&path, &bytes, &confirmed)?;
         docs.rebind_saved_markdown(&id, path);
         Ok::<(), String>(())
@@ -198,6 +234,11 @@ async fn save_document(
     .await
     .map_err(|_| "Saving interrupted.")??;
     Ok(Some(name))
+}
+
+#[tauri::command]
+fn cancel_job(jobs: State<'_, Jobs>, id: u32) -> Result<bool, String> {
+    jobs.cancel(id)
 }
 
 #[tauri::command]
@@ -288,6 +329,7 @@ fn main() {
         });
     builder
         .manage(Mutex::new(Documents::default()))
+        .manage(Jobs::default())
         .manage(life)
         .plugin(
             tauri::plugin::Builder::<tauri::Wry>::new("local-navigation")
@@ -326,6 +368,7 @@ fn main() {
             markdown_image,
             save_document,
             close_document,
+            cancel_job,
             confirm_discard,
             workspace_ready,
             enable_actions,
@@ -340,6 +383,8 @@ fn main() {
             smoke::smoke_capture_editor,
             #[cfg(feature = "native-smoke")]
             smoke::smoke_select_export,
+            #[cfg(feature = "native-smoke")]
+            smoke::smoke_check_cancelled_export,
             #[cfg(all(feature = "native-smoke", target_os = "macos"))]
             smoke::smoke_open_shortcut
         ])

@@ -55,6 +55,9 @@ def main() -> None:
         if capture and sys.platform != "darwin":
             raise ValueError("The window capture uses the macOS test shell.")
         env = {**os.environ, "AZEO_SMOKE_FOLDER": folder}
+        runtime = work / "runtime"
+        runtime.mkdir(mode=0o700)
+        env.update(TMPDIR=str(runtime), TEMP=str(runtime), TMP=str(runtime))
         if capture:
             env["AZEO_SMOKE_CAPTURE_EDITOR"] = "1"
         binary = Path(sys.argv[1]).resolve()
@@ -71,6 +74,8 @@ def main() -> None:
         if result.returncode or not status["passed"]:
             print(result.stderr[-800:], file=sys.stderr)
             raise SystemExit(1)
+        leftovers = [p.name for p in runtime.iterdir() if p.name.startswith(("azeo-worker-", "azeo-tab-", "azeo-edit-"))]
+        assert not leftovers, f"Native shutdown left {len(leftovers)} document or worker directories"
         if capture:
             shutil.copyfile(work / "editor.png", capture)
         if benchmark:

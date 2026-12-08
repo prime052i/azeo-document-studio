@@ -13,6 +13,7 @@ function Workspace() {
   const [tabs, setTabs] = useState<Tab[]>([]);
   const [activeId, activate] = useState("");
   const [actions, setActions] = useState<Action[]>([]);
+  const [jobId, setJobId] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState("Ready");
   const [error, setError] = useState("");
@@ -45,6 +46,15 @@ function Workspace() {
     setTabs(current => [...current, tab]); focusTab(tab.id);
     setStatus("Opened " + tab.name);
   }
+  function reportFailure(failure: unknown, label: string) {
+    if (String(failure) === "Document operation cancelled.") setStatus("Operation cancelled");
+    else { setError(String(failure)); setStatus(label); }
+  }
+  async function cancelJob(id: number) {
+    try {
+      await desktop.cancel(id);
+    } catch (failure) { setError(String(failure)); }
+  }
   function unlock() {
     locked.current = false; setBusy(false);
     if (quitPending.current) { quitPending.current = false; setTimeout(() => dispatch.current("quit"), 0); }
@@ -62,11 +72,11 @@ function Workspace() {
       }
       setStatus("Updating PDF…");
       const state = op.action === "history" ? await desktop.pdfHistory(target.id,target.revision,op.redo) :
-        await desktop.editPdf(target.id,target.revision,op.edit,op.additional);
+        await desktop.editPdf(target.id,target.revision,op.edit,op.additional,setJobId);
       viewerData.clear(target.id);
       change(target.id,{...state,page:Math.min(state.pages-1,target.page)});
       setStatus(op.action === "history" ? (op.redo ? "Redid PDF edit" : "Undid PDF edit") : "Applied PDF edit");
-    } catch (failure) { setError(String(failure)); setStatus("PDF operation failed"); }
+    } catch (failure) { reportFailure(failure, "PDF operation failed"); }
     finally { unlock(); }
   }
   async function run(id: ActionId | "quit" | "pending", target = active) {
@@ -94,14 +104,14 @@ function Workspace() {
       } else if (id === "pending") {
         for (let i = 0; i < 8; i++) {
           try {
-            const doc = await desktop.pending();
+            const doc = await desktop.pending(setJobId);
             if (!doc) break;
             add(doc);
-          } catch (failure) { setError(String(failure)); }
+          } catch (failure) { reportFailure(failure, "Open failed"); }
         }
       } else if (id === "open") {
         setStatus("Opening document…");
-        const doc = await desktop.open();
+        const doc = await desktop.open(setJobId);
         if (doc) add(doc); else setStatus("Open cancelled");
       } else if (target && id === "close") {
         if (dirty(target) && !await desktop.discard()) return;
@@ -117,12 +127,12 @@ function Workspace() {
         setStatus("Closed " + target.name);
       } else if (target && (id === "save" || id === "export")) {
         setStatus(id === "save" ? "Saving Markdown…" : "Exporting Markdown package…");
-        const saved = await desktop.save(target.id, target.kind === "markdown" ? target.draft : null);
+        const saved = await desktop.save(target.id, target.kind === "markdown" ? target.draft : null, setJobId);
         if (!saved) { setStatus("Save cancelled"); return; }
         if (target.kind === "markdown") change(target.id, { name: saved, text: target.draft, assetRevision:target.assetRevision+1 });
         setStatus("Saved " + saved);
       }
-    } catch (err) { setError(String(err)); setStatus("Operation failed"); }
+    } catch (err) { reportFailure(err, "Operation failed"); }
     finally { unlock(); }
   }
   dispatch.current = (id, target) => { void run(id, target); };
@@ -191,7 +201,7 @@ function Workspace() {
       <h1>Open a document</h1><p>Choose a local PDF or Markdown file.</p>{openButton}
     </section>}
     {error && <div className="error" role="alert">{error}</div>}
-    <footer><span role="status">{status}</span>{active && <span>{dirty(active) ? "Unsaved changes" : active.kind === "pdf" ? "PDF document" : "Markdown document"}</span>}</footer>
+    <footer><span role="status">{status}</span>{jobId !== null && <button onClick={() => void cancelJob(jobId)}>Cancel operation</button>}{active && <span>{dirty(active) ? "Unsaved changes" : active.kind === "pdf" ? "PDF document" : "Markdown document"}</span>}</footer>
   </main>;
 }
 

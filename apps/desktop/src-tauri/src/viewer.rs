@@ -1,9 +1,10 @@
 //! A tab owns its PDFium viewer. Requests contain only an operation and numeric coordinates.
+use crate::worker::{Grants, Worker};
 use serde::Deserialize;
 use std::{
     io::{self, Read, Write},
     path::Path,
-    process::{Child, ChildStdin, Command, Stdio},
+    process::ChildStdin,
     sync::{mpsc, Mutex},
     thread,
     time::{Duration, Instant},
@@ -40,21 +41,6 @@ impl ViewerQuery {
     }
 }
 
-pub fn worker_command() -> Result<Command, String> {
-    let executable = std::env::current_exe().map_err(|_| "Cannot locate the application.")?;
-    let command = Command::new(
-        executable.with_file_name(format!("azeo-engine{}", std::env::consts::EXE_SUFFIX)),
-    );
-    #[cfg(windows)]
-    let command = {
-        use std::os::windows::process::CommandExt;
-        let mut command = command;
-        command.creation_flags(0x08000000);
-        command
-    };
-    Ok(command)
-}
-
 fn frame(reader: &mut impl Read) -> io::Result<Vec<u8>> {
     let mut header = [0u8; 4];
     reader.read_exact(&mut header)?;
@@ -71,23 +57,18 @@ fn frame(reader: &mut impl Read) -> io::Result<Vec<u8>> {
 }
 
 struct Process {
-    child: Option<Child>,
+    child: Option<Worker>,
     input: Option<ChildStdin>,
     replies: mpsc::Receiver<Vec<u8>>,
 }
 
 impl Process {
     fn start(folder: &Path) -> Result<Self, String> {
-        let mut child = worker_command()?
-            .args(["1", "viewer", "source.pdf"])
-            .current_dir(folder)
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::null())
-            .spawn()
-            .map_err(|_| "Cannot start the bundled viewer.")?;
-        let input = child.stdin.take().expect("piped stdin");
-        let mut output = child.stdout.take().expect("piped stdout");
+        let source = folder.join("source.pdf");
+        let args = ["1".as_ref(), "viewer".as_ref(), source.as_os_str()];
+        let mut child = Worker::start(Grants::read(&source), args, true)?;
+        let input = child.input.take().expect("piped stdin");
+        let mut output = child.output.take().expect("piped stdout");
         let (send, replies) = mpsc::sync_channel(1);
         thread::spawn(move || {
             while let Ok(bytes) = frame(&mut output) {
@@ -118,19 +99,14 @@ impl Process {
 impl Drop for Process {
     fn drop(&mut self) {
         drop(self.input.take()); // EOF requests orderly shutdown, including PyInstaller cleanup.
-        let Some(mut child) = self.child.take() else {
+        let Some(child) = self.child.take() else {
             return;
         };
-        thread::spawn(move || {
-            let deadline = Instant::now() + Duration::from_secs(2);
-            while matches!(child.try_wait(), Ok(None)) && Instant::now() < deadline {
-                thread::sleep(Duration::from_millis(20));
-            }
-            if matches!(child.try_wait(), Ok(None)) {
-                let _ = child.kill();
-            }
-            let _ = child.wait();
-        });
+        // Finish cleanup before returning from the shell's exit handler.
+        let deadline = Instant::now() + Duration::from_millis(250);
+        while matches!(child.poll(), Ok(None)) && Instant::now() < deadline {
+            thread::sleep(Duration::from_millis(10));
+        }
     }
 }
 

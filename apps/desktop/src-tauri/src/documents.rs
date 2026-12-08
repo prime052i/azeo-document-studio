@@ -1,5 +1,7 @@
+use crate::jobs::Job;
 use crate::pdf_history::{Edit, History, PdfState};
-use crate::viewer::{worker_command, Viewer, ViewerQuery};
+use crate::viewer::{Viewer, ViewerQuery};
+use crate::worker::{private_dir, Grants, Worker};
 use serde::Serialize;
 use std::{
     collections::{BTreeSet, HashMap},
@@ -7,10 +9,7 @@ use std::{
     fs::File,
     io::{self, Read, Write},
     path::{Path, PathBuf},
-    process::Stdio,
     sync::{Arc, Mutex},
-    thread,
-    time::{Duration, Instant},
 };
 use tempfile::{NamedTempFile, TempDir};
 
@@ -184,7 +183,7 @@ impl Documents {
     }
 }
 
-pub fn snapshot(path: &Path) -> Result<(Document, Option<String>), String> {
+pub fn snapshot(path: &Path, job: &Job) -> Result<(Document, Option<String>), String> {
     let name = display_name(path)?;
     let kind = match extension(path).as_str() {
         "pdf" => Kind::Pdf,
@@ -207,10 +206,7 @@ pub fn snapshot(path: &Path) -> Result<(Document, Option<String>), String> {
             "Choose a regular file within the size limit (50 MiB PDF, 2 MiB Markdown).".into(),
         );
     }
-    let folder = tempfile::Builder::new()
-        .prefix("azeo-tab-")
-        .tempdir()
-        .map_err(|_| "Cannot create a local session.")?;
+    let folder = private_dir("azeo-tab-").map_err(|_| "Cannot create a local session.")?;
     let mut doc = Document {
         name,
         protected_inputs: if kind == Kind::Pdf {
@@ -249,7 +245,7 @@ pub fn snapshot(path: &Path) -> Result<(Document, Option<String>), String> {
                 return Err("PDF exceeds 50 MiB.".into());
             }
         }
-        let count = doc.engine("inspect", 0, 8)?;
+        let count = doc.engine("inspect", 0, 8, job)?;
         doc.pages = std::str::from_utf8(&count)
             .ok()
             .and_then(|s| s.parse().ok())
@@ -261,8 +257,14 @@ pub fn snapshot(path: &Path) -> Result<(Document, Option<String>), String> {
 }
 
 impl Document {
-    fn engine(&self, operation: &str, index: usize, limit: u64) -> Result<Vec<u8>, String> {
-        self.engine_args(operation, &[OsString::from(index.to_string())], limit)
+    fn engine(
+        &self,
+        operation: &str,
+        index: usize,
+        limit: u64,
+        job: &Job,
+    ) -> Result<Vec<u8>, String> {
+        self.engine_args(operation, &[OsString::from(index.to_string())], limit, job)
     }
 
     fn engine_args(
@@ -270,56 +272,45 @@ impl Document {
         operation: &str,
         args: &[OsString],
         limit: u64,
+        job: &Job,
     ) -> Result<Vec<u8>, String> {
         if self.kind != Kind::Pdf {
             return Err("This command needs a PDF.".into());
         }
         let output = NamedTempFile::new_in(self.folder.path())
             .map_err(|_| "Cannot allocate a local output.")?;
-        let mut child = worker_command()?
-            .args(["1", operation])
-            .arg(self.folder.path().join("source.pdf"))
-            .arg(output.path())
-            .args(args)
-            .current_dir(self.folder.path())
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .spawn()
-            .map_err(|_| {
-                "Cannot start the bundled PDF adapter. Rebuild the desktop application."
-            })?;
-        let deadline = Instant::now() + Duration::from_secs(120);
-        loop {
-            match child.try_wait() {
-                Ok(Some(status)) if status.success() => break,
-                Ok(Some(status)) if status.code() == Some(3) => {
-                    return Err("Encrypted PDFs are unsupported.".into())
-                }
-                Ok(Some(status)) if status.code() == Some(4) => {
-                    return Err("Forms and signed PDFs are read-only in the page editor.".into())
-                }
-                Ok(Some(status)) if status.code() == Some(5) => {
-                    return Err(
-                        "This edit cannot preserve all catalog or navigation features.".into(),
-                    )
-                }
-                Ok(Some(_)) => {
-                    return Err(
-                        "PDF processing failed. Check the document and its size limits.".into(),
-                    )
-                }
-                Ok(None) if Instant::now() < deadline => thread::sleep(Duration::from_millis(30)),
-                _ => {
-                    let _ = child.kill();
-                    let _ = child.wait();
-                    return Err("The PDF adapter stopped responding.".into());
-                }
+        let source = self.source();
+        let mut grants = Grants::read(&source);
+        grants.output = Some(output.path());
+        if operation == "edit" {
+            grants.request = args.first().map(Path::new);
+            grants.other = args.get(1).map(Path::new);
+        }
+        let argv = [
+            OsStr::new("1"),
+            OsStr::new(operation),
+            source.as_os_str(),
+            output.path().as_os_str(),
+        ]
+        .into_iter()
+        .chain(args.iter().map(OsString::as_os_str));
+        job.check()?;
+        let mut child = Worker::start(grants, argv, false)?;
+        let status = child.wait(|| job.check())?;
+        if !status.success() {
+            return Err(match status.code() {
+                Some(3) => "Encrypted PDFs are unsupported.",
+                Some(4) => "Forms and signed PDFs are read-only in the page editor.",
+                Some(5) => "This edit cannot preserve all catalog or navigation features.",
+                _ => "PDF processing failed. Check the document and its size limits.",
             }
+            .into());
         }
         let mut bytes = Vec::new();
-        File::open(output.path())
-            .and_then(|file| file.take(limit + 1).read_to_end(&mut bytes))
+        output
+            .as_file()
+            .take(limit + 1)
+            .read_to_end(&mut bytes)
             .map_err(|_| "Cannot read the adapter output.")?;
         if bytes.is_empty() || bytes.len() as u64 > limit {
             return Err("The adapter output exceeded its bounds or was empty.".into());
@@ -337,7 +328,12 @@ impl Document {
         })
     }
 
-    pub fn edited(&self, edit: Edit, other: Option<&Document>) -> Result<Document, String> {
+    pub fn edited(
+        &self,
+        edit: Edit,
+        other: Option<&Document>,
+        job: &Job,
+    ) -> Result<Document, String> {
         if other.is_some_and(|d| d.kind != Kind::Pdf) {
             return Err("Select a PDF to merge.".into());
         }
@@ -352,11 +348,8 @@ impl Document {
             Arc::make_mut(&mut protected_inputs).extend(doc.protected_inputs.iter().cloned());
             args.push(doc.source().into_os_string());
         }
-        let bytes = self.engine_args("edit", &args, MAX_PDF)?;
-        let folder = tempfile::Builder::new()
-            .prefix("azeo-edit-")
-            .tempdir()
-            .map_err(|_| "Cannot allocate edited snapshot.")?;
+        let bytes = self.engine_args("edit", &args, MAX_PDF, job)?;
+        let folder = private_dir("azeo-edit-").map_err(|_| "Cannot allocate edited snapshot.")?;
         std::fs::write(folder.path().join("source.pdf"), &bytes)
             .map_err(|_| "Cannot store edited snapshot.")?;
         Ok(Document {
@@ -368,11 +361,11 @@ impl Document {
             ..self.clone()
         })
     }
-    pub fn render(&self, index: usize) -> Result<Vec<u8>, String> {
+    pub fn render(&self, index: usize, job: &Job) -> Result<Vec<u8>, String> {
         if index >= self.pages {
             return Err("Page is outside this document.".into());
         }
-        self.engine("render", index, 48 * 1024 * 1024)
+        self.engine("render", index, 48 * 1024 * 1024, job)
     }
     pub fn view(&self, index: usize, query: ViewerQuery) -> Result<Vec<u8>, String> {
         if index >= self.pages {
@@ -380,8 +373,8 @@ impl Document {
         }
         self.viewer.read(self.folder.path(), index, query)
     }
-    pub fn export(&self) -> Result<Vec<u8>, String> {
-        self.engine("export", 0, 130 * 1024 * 1024)
+    pub fn export(&self, job: &Job) -> Result<Vec<u8>, String> {
+        self.engine("export", 0, 130 * 1024 * 1024, job)
     }
 }
 
@@ -486,11 +479,19 @@ mod tests {
         fs::write(&original, "A\r\nβ\n").unwrap();
         let mut sessions = Documents::default();
         for _ in 0..MAX_TABS {
-            let (doc, text) = snapshot(&original).unwrap();
+            let (doc, text) = snapshot(
+                &original,
+                &crate::jobs::Jobs::default().submit(None).unwrap(),
+            )
+            .unwrap();
             assert_eq!(text.as_deref(), Some("A\r\nβ\n"));
             sessions.insert(doc, text).unwrap();
         }
-        let (extra, text) = snapshot(&original).unwrap();
+        let (extra, text) = snapshot(
+            &original,
+            &crate::jobs::Jobs::default().submit(None).unwrap(),
+        )
+        .unwrap();
         assert!(sessions.insert(extra, text).is_err());
         assert!(sessions.check_destination(&original).is_err());
         let copy = directory.path().join("copy.md");
@@ -520,6 +521,6 @@ mod tests {
         save_atomic(&target, b"new", &confirmed).unwrap();
         assert_eq!(fs::read_to_string(&target).unwrap(), "new");
         fs::write(&target, [0xff]).unwrap();
-        assert!(snapshot(&target).is_err());
+        assert!(snapshot(&target, &crate::jobs::Jobs::default().submit(None).unwrap()).is_err());
     }
 }

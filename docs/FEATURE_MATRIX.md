@@ -57,6 +57,6 @@ Status: B = baseline implemented, partial or limited as described; P = planned; 
 | APP-04 | AI/MCP/REST/plugins | P | optional, consent and scoped capabilities |
 | APP-05 | Collaboration/review/shared comments | R | offline first, explicit sync, conflict resolution |
 | APP-06 | Signed installs/updates/enterprise deployment | P | platform build/sign/notarization |
-| APP-07 | Worker isolation/security/large documents | P | resource and fuzz qualification |
+| APP-07 | Worker isolation/security/large documents | B | macOS native PDF worker file/network restrictions, bounded queue, cancellation, timeout and recovery exercised. Windows containment, adversarial corpus and distribution qualification remain open. [Evidence](evidence/milestone-0.7.md) |
 
 Missing features are deliberate roadmap items, not hidden behind fake enabled UI. Acrobat online services, proprietary AI/cloud APIs, enterprise rights management and proprietary workflows are not promised without separate research and licensing.

@@ -18,7 +18,7 @@ Loopback token and basic limits are not production sandbox. Multipart parser may
 
 ## Native desktop development build
 
-The native host owns open/save dialogs and local snapshots. A bounded child process handles the PDF operations under the user's account. Normal tab closure cleans up its snapshot after active readers release it. Abrupt exits can leave temporary files. Use trusted local documents pending OS sandbox qualification. Native desktop exposes no development HTTP service. [Platform evidence](evidence/milestone-0.3.md)
+The native host owns open/save dialogs and local snapshots. On macOS the host runs the packaged PDF adapter with a deny-by-default Seatbelt profile, per-request document grants and a private writable runtime. The host samples memory and scratch use in addition to enforcing per-process CPU and file-size limits. Windows worker containment awaits implementation and qualification. [Worker evidence](evidence/milestone-0.7.md) Normal tab closure cleans up its snapshot after active readers release it. Abrupt exits can leave temporary files. Use trusted local documents pending OS sandbox qualification. Native desktop exposes no development HTTP service. [Platform evidence](evidence/milestone-0.3.md)
 
 ## Release checklist
 

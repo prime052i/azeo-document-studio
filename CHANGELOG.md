@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added a macOS sandbox and resource supervision for native PDF workers. Open, edit and Markdown-package export support cancellation, and one-shot requests use a bounded queue. [Worker verification](docs/evidence/milestone-0.7.md)
+
 - Connected PDF editing to the native viewer with region selection, bounded per-tab undo/redo and atomic Save As. Original and merged input files are protected. [Native edit exercise](docs/evidence/milestone-0.6.md)
 
 - Added a local edited-copy API for PDF notes, highlights, crop, rotate, reorder, extraction and merge. Verified annotation placement and reopened edited PDFs. [Page-edit verification](docs/evidence/milestone-0.6.md)

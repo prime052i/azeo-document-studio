@@ -1,5 +1,6 @@
 use crate::{
     documents::{display_name, Kind, OutputState, Sessions},
+    jobs::Jobs,
     pdf_history::{Edit, PdfState},
     select_output, session,
 };
@@ -15,15 +16,23 @@ pub async fn edit_pdf(
     revision: u64,
     edit: Edit,
     additional: Option<String>,
+    window: WebviewWindow,
+    on_job: Option<tauri::ipc::JavaScriptChannelId>,
 ) -> Result<PdfState, String> {
     let current = sessions
         .lock()
         .map_err(|_| "Session unavailable.")?
         .pdf(&id, revision)?;
     let other = additional.map(|key| session(&sessions, &key)).transpose()?;
-    let next = tauri::async_runtime::spawn_blocking(move || current.edited(edit, other.as_deref()))
-        .await
-        .map_err(|_| "PDF edit interrupted.")??;
+    let mut job = window.state::<Jobs>().submit_window(&window, on_job)?;
+    let (next, job) = tauri::async_runtime::spawn_blocking(move || {
+        job.start()?;
+        let next = current.edited(edit, other.as_deref(), &job)?;
+        Ok::<_, String>((next, job))
+    })
+    .await
+    .map_err(|_| "PDF edit interrupted.")??;
+    job.publish()?;
     sessions
         .lock()
         .map_err(|_| "Session unavailable.")?
