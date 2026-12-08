@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Azeo document assets 1.0.0",
+  "type": "object",
+  "required": ["schema_version","source_sha256","coordinate_space","markdown_range_unit","pages","original_images","attachments","warnings"],
+  "properties": {
+    "schema_version":{"const":"1.0.0"},
+    "source_sha256":{"$ref":"#/$defs/hash"},
+    "coordinate_space":{"const":"rotated_crop_top_left_pt"},
+    "markdown_range_unit":{"const":"unicode_code_point"},
+    "markdown_path":{"const":"figures.md"},
+    "warnings":{"$ref":"#/$defs/strings"},
+    "pages":{"type":"array","minItems":1,"maxItems":100,"items":{
+      "type":"object","required":["page","page_asset","figures","warnings"],"properties":{
+        "page":{"type":"integer","minimum":1,"maximum":100},"page_asset":{"type":"string"},
+        "figures":{"type":"array","maxItems":512,"items":{"$ref":"#/$defs/figure"}},
+        "warnings":{"$ref":"#/$defs/strings"}
+      }}},
+    "original_images":{"type":"array","items":{
+      "type":"object","required":["path","sha256","width_px","height_px","mime"],"properties":{
+        "path":{"type":"string","pattern":"^assets/originals/[0-9a-f]{64}\\.jpg$"},
+        "sha256":{"$ref":"#/$defs/hash"},"mime":{"const":"image/jpeg"},
+        "width_px":{"type":"integer","minimum":1},"height_px":{"type":"integer","minimum":1}
+      }}},
+    "attachments":{"type":"array","maxItems":256,"items":{
+      "type":"object","required":["id","name","description","relationship","embedded","locations"],"properties":{
+        "id":{"type":"string"},"name":{"type":["string","null"]},"description":{"type":["string","null"]},
+        "relationship":{"type":["string","null"]},"embedded":{"type":"boolean"},"locations":{"$ref":"#/$defs/strings"}
+      }}}
+  },
+  "$defs": {
+    "hash":{"type":"string","pattern":"^[0-9a-f]{64}$"},
+    "strings":{"type":"array","items":{"type":"string"}},
+    "figure":{"type":"object","required":["id","kind","bbox","pixel_rect","source_objects","original_images","caption_line_id","path","sha256","markdown_range"],
+      "properties":{
+        "id":{"type":"string"},"kind":{"enum":["raster","vector","mixed"]},
+        "bbox":{"type":"array","minItems":4,"maxItems":4,"items":{"type":"number"}},
+        "pixel_rect":{"type":"array","minItems":4,"maxItems":4,"items":{"type":"integer","minimum":0}},
+        "source_objects":{"$ref":"#/$defs/strings"},
+        "original_images":{"type":"object","additionalProperties":{"$ref":"#/$defs/hash"}},
+        "caption_line_id":{"type":["string","null"]},
+        "path":{"type":"string","pattern":"^assets/(figures/p[0-9]+-figure[0-9]+|page_[0-9]{4})\\.png$"},
+        "sha256":{"$ref":"#/$defs/hash"},
+        "markdown_range":{"type":"array","minItems":2,"maxItems":2,"items":{"type":"integer","minimum":0}}
+      }}
+  }
+}

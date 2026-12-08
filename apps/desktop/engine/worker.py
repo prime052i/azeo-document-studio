@@ -82,7 +82,7 @@ def run(arguments: list[str]) -> None:
     elif operation == "render":
         output = render(data, int(page_number))
     elif operation in {"export", "export-layout"}:
-        output = write_package(data, extract_document(data), render, layout=operation == "export-layout")
+        output = write_package(data, extract_document(data, include_assets=True), render, layout=operation == "export-layout")
     else:
         raise ValueError("Unknown desktop operation")
     Path(destination).write_bytes(output)

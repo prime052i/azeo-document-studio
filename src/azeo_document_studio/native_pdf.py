@@ -10,6 +10,8 @@ from pypdf import PdfReader
 from pypdf.errors import PdfReadError
 from pypdf.generic import RectangleObject
 
+from . import attachment_metadata, figure_regions
+from .source_images import SourceImages
 from .document_model import Box, NativeDocument, NativeLine, NativePage, NativeTable, PageGeometry
 
 MAX_BYTES = 50 * 1024 * 1024
@@ -37,7 +39,8 @@ def _pdf_box(rectangle: RectangleObject) -> Box:
             float(rectangle.right), float(rectangle.top))
 
 
-def _read_page(page: Page, geometry: PageGeometry, cells_remaining: int) -> tuple[NativePage, int]:
+def _read_page(page: Page, geometry: PageGeometry, cells_remaining: int,
+               sources: SourceImages | None) -> tuple[NativePage, int]:
     number = page.page_number
     # pdfplumber uses rotated media coordinates, anchored at its own media origin.
     media_left, media_top, _, _ = geometry.pdf_to_page.box(geometry.media_box)
@@ -76,11 +79,20 @@ def _read_page(page: Page, geometry: PageGeometry, cells_remaining: int) -> tupl
             raise ValueError("PDF exceeds the detected table cell budget")
         values = [[cell or "" for cell in row] for row in table.extract()]
         tables.append(NativeTable(f"p{number}-table{index}", page_box(table.bbox), values))
-    return NativePage(number, geometry, text, lines, tables, len(page.images)), cells_remaining
+    result = NativePage(number, geometry, text, lines, tables, len(page.images))
+    if sources is not None:
+        result.figures, result.figure_warnings = figure_regions.collect(page, geometry, lines, tables, page_box)
+        used = {obj for figure in result.figures for obj in figure.objects}
+        for index, image in enumerate(page.images[:figure_regions.MAX_IMAGES], 1):
+            key = f"image-{index}"
+            if key in used and (digest := sources.record(image)):
+                result.original_images[key] = digest
+    return result, cells_remaining
 
 
-def extract_document(data: bytes) -> NativeDocument:
+def extract_document(data: bytes, *, include_assets: bool = False) -> NativeDocument:
     reader = inspect(data)
+    sources = SourceImages() if include_assets else None
     pages = []
     glyphs_remaining = MAX_GLYPHS
     cells_remaining = MAX_TABLE_CELLS
@@ -94,9 +106,17 @@ def extract_document(data: bytes) -> NativeDocument:
                 glyphs_remaining -= len(page.chars)
                 if glyphs_remaining < 0:
                     raise ValueError("PDF exceeds the native glyph budget")
-                result, cells_remaining = _read_page(page, geometry, cells_remaining)
+                result, cells_remaining = _read_page(page, geometry, cells_remaining, sources)
                 pages.append(result)
                 page.close()
     except (MalformedPDFException, PdfminerException) as exc:
         raise ValueError("Could not extract native PDF content") from exc
-    return NativeDocument(sha256(data).hexdigest(), pages)
+    doc = NativeDocument(sha256(data).hexdigest(), pages, image_sources=sources)
+    if include_assets:
+        try:
+            doc.attachments = attachment_metadata.collect(reader)
+        except (ValueError, PdfReadError):
+            # Keep document export usable and disclose incomplete metadata in the catalog.
+            doc.attachments = []
+            doc.attachment_warnings.append("Attachment metadata unavailable; the source PDF retains the original entries")
+    return doc

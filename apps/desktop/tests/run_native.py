@@ -51,6 +51,22 @@ def main() -> None:
                 canvas.drawString(244, 280 - row * 32, f"Channel {row+1}")
                 canvas.drawString(28, 280 - row * 32, f"Measurement {row+1}")
             canvas.save()
+        figure_run = "--figures" in sys.argv[2:]
+        if figure_run:
+            from reportlab.lib.utils import ImageReader
+            pdf = work / "Figure study.pdf"
+            drawing = BytesIO()
+            canvas = Canvas(drawing, pagesize=(300, 400), invariant=True)
+            canvas.drawImage(ImageReader(Image.new("RGB", (20, 12), "blue")), 40, 260, 80, 70)
+            canvas.drawString(40, 244, "Figure 1. Input")
+            canvas.rect(120, 90, 130, 80)
+            canvas.line(120, 90, 245, 160)
+            canvas.drawString(120, 72, "Fig. 2. Output")
+            canvas.save()
+            writer = PdfWriter()
+            writer.append_pages_from_reader(PdfReader(BytesIO(drawing.getvalue())))
+            writer.add_attachment("metadata.txt", b"reference")
+            writer.write(pdf)
         edit_run = "--pdf-edits" in sys.argv[2:]
         first = notes
         if edit_run:
@@ -87,6 +103,16 @@ def main() -> None:
         if capture:
             shutil.copyfile(work / "editor.png", capture)
         if benchmark:
+            return
+        if figure_run:
+            with ZipFile(work / "Calibration.zip") as package:
+                assert package.read("source.pdf") == pdf_source
+                catalog = json.loads(package.read("document-assets.json"))
+                regions = catalog["pages"][0]["figures"]
+                assert [r["kind"] for r in regions] == ["raster", "vector"]
+                assert [a["name"] for a in catalog["attachments"]] == ["metadata.txt"]
+                assert all(package.read(r["path"]).startswith(b"\x89PNG") for r in regions)
+                assert b"figures.md" in package.read("document.md")
             return
         if layout_run:
             with ZipFile(work / "Calibration.zip") as package:

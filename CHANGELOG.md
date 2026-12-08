@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Markdown packages now link to a figure gallery with rendered crops, captions, eligible original JPEGs and an attachment metadata catalog. [Asset verification](docs/evidence/milestone-0.9.md)
+
 - Added an optional offline Docling reading-order profile to Markdown packages. Both W3C two-column examples matched the order in their authoring documents. [Layout evidence](docs/evidence/milestone-0.8.md)
 
 - Added a macOS sandbox and resource supervision for native PDF workers. Open, edit and Markdown-package export support cancellation, and one-shot requests use a bounded queue. [Worker verification](docs/evidence/milestone-0.7.md)

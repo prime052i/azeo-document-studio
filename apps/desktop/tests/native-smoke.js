@@ -77,6 +77,13 @@
       return;
     }
     expect(document.activeElement === pdf, "active PDF tab receives keyboard focus");
+    if (pdf.textContent.includes("Figure study.pdf")) {
+      await invoke("smoke_select_export");
+      $(".tools button:last-child").click();
+      await until(() => $("footer [role=status]").textContent === "Saved Calibration.zip", "figure package export");
+      await invoke("smoke_result", {passed:true, detail:"Native Markdown package exported figure regions and metadata"});
+      return;
+    }
     if (pdf.textContent.includes("Layout study.pdf")) {
       const option = [...document.querySelectorAll(".tools label")].find(label => label.textContent.includes("Include reading order"));
       expect(option, "frozen worker advertises its layout capability");

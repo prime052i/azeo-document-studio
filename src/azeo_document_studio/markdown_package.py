@@ -12,6 +12,7 @@ from zipfile import ZIP_DEFLATED, ZipFile
 
 from PIL import Image
 
+from .figure_package import FigureGallery
 from .document_model import LegacyPage, NativeDocument, NativePage, PageAsset, SCHEMA_VERSION
 
 MAX_PACKAGE_BYTES = 128 * 1024 * 1024
@@ -108,12 +109,28 @@ def _json_array(items: Iterable[object]) -> Iterator[bytes]:
     yield b"]"
 
 
+class _PackageLimit(ValueError):
+    """The total uncompressed ZIP budget was reached."""
+
+
 def write_package(data: bytes, doc: NativeDocument, render: Callable[[bytes, int], bytes],
                   *, layout: bool = False) -> bytes:
     projection = None
     if layout:
         from .docling_layout import project
         projection = project(data, doc)
+    with_assets = doc.attachments is not None
+    try:
+        return _assemble(data, doc, render, projection, with_assets)
+    except _PackageLimit:
+        if not with_assets:
+            raise
+    # Retry without supplemental assets so documents within the original budget still export.
+    return _assemble(data, doc, render, projection, False)
+
+
+def _assemble(data: bytes, doc: NativeDocument, render: Callable[[bytes, int], bytes],
+              projection: tuple[str, dict] | None, with_assets: bool) -> bytes:
     pages = doc.legacy_pages()
     content, ranges = _write_markdown(pages)
     output = BytesIO()
@@ -125,21 +142,24 @@ def write_package(data: bytes, doc: NativeDocument, render: Callable[[bytes, int
             with archive.open(name, "w") as member:
                 for chunk in chunks:
                     if len(chunk) > remaining:
-                        raise ValueError("Markdown package exceeds the uncompressed output budget")
+                        raise _PackageLimit("Markdown package exceeds the uncompressed output budget")
                     member.write(chunk)
                     remaining -= len(chunk)
 
         write("source.pdf", [data])
-        write("document.md", [content.encode("utf-8")])
         write("document.json", _json_array(pages))
 
+        gallery = FigureGallery() if with_assets else None
         assets = []
         for page in doc.pages:
             png = render(data, page.number - 1)
             path = _page_image_path(page.number)
             with Image.open(BytesIO(png)) as image:
                 width, height = image.size
-            assets.append(PageAsset(f"p{page.number}-image", path, sha256(png).hexdigest(), width, height))
+                asset = PageAsset(f"p{page.number}-image", path, sha256(png).hexdigest(), width, height)
+                if gallery is not None:
+                    gallery.add_page(page, image, asset, lambda target, payload: write(target, [payload]))
+            assets.append(asset)
             write(path, [png])
 
         model_path = "document-model.json"
@@ -156,17 +176,39 @@ def write_package(data: bytes, doc: NativeDocument, render: Callable[[bytes, int
                    for page, spans, asset in zip(doc.pages, ranges, assets, strict=True))
         write(model_path, chain([_json(metadata)[:-1], b',"pages":'], _json_array(records), [b"}"]))
         profile = {}
+        if doc.attachments is not None and not with_assets:
+            profile["asset_warning"] = "Supplemental assets omitted to preserve the source and page evidence within the package limit"
+        if gallery is not None:
+            catalog = {"schema_version": "1.0.0", "source_sha256": doc.source_sha256,
+                       "coordinate_space": "rotated_crop_top_left_pt", "markdown_range_unit": "unicode_code_point",
+                       "pages": gallery.pages, "attachments": doc.attachments, "warnings": doc.attachment_warnings}
+            originals = []
+            if doc.image_sources:
+                for digest in sorted(gallery.used_originals):
+                    original = doc.image_sources.files[digest]
+                    path = f"assets/originals/{digest}.jpg"
+                    write(path, [original.data])
+                    originals.append({"path": path, "sha256": digest, "width_px": original.width,
+                                      "height_px": original.height, "mime": "image/jpeg"})
+            catalog["original_images"] = originals
+            if gallery.regions:
+                content += "\n[Figures](figures.md)\n"
+                write("figures.md", [gallery.markdown.getvalue().encode("utf-8")])
+                catalog["markdown_path"] = "figures.md"
+            write("document-assets.json", [_json(catalog)])
+            profile["document_assets"] = "document-assets.json"
+        write("document.md", [content.encode("utf-8")])
         if projection is not None:
             reading_order, record = projection
             write("reading-order.md", [reading_order.encode("utf-8")])
             write("native-layout.json", [_json(record)])
-            profile = {"layout": {"model": "native-layout.json", "markdown": "reading-order.md"}}
+            profile["layout"] = {"model": "native-layout.json", "markdown": "reading-order.md"}
         write("manifest.json", [_json({
             **profile,
             "source_sha256": doc.source_sha256, "page_count": len(pages),
             "document_model": model_path, "schema_version": SCHEMA_VERSION,
             "quality": "baseline; not verified",
             "limitations": ["No OCR or semantic reading order", "Tables may duplicate native text",
-                            "Full page images preserve appearance, not isolated figures"],
+                            "Full page images preserve unresolved regions"],
         })])
     return output.getvalue()

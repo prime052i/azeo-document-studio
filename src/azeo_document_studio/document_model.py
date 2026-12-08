@@ -1,9 +1,14 @@
 """Native PDF geometry and document contracts. Serialized page numbers are one-based."""
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from math import isfinite
-from typing import NamedTuple, TypedDict
+from typing import TYPE_CHECKING, NamedTuple, TypedDict
+
+if TYPE_CHECKING:
+    from .attachment_metadata import Attachment
+    from .figure_regions import Figure
+    from .source_images import SourceImages
 
 SCHEMA_VERSION = "1.0.0"
 Box = tuple[float, float, float, float]
@@ -100,6 +105,9 @@ class NativePage:
     lines: list[NativeLine]
     tables: list[NativeTable]
     image_objects: int
+    figures: list[Figure] = field(default_factory=list)
+    figure_warnings: list[str] = field(default_factory=list)
+    original_images: dict[str, str] = field(default_factory=dict)
 
     def legacy(self) -> LegacyPage:
         return LegacyPage(page=self.number, text=self.text, tables=[t.rows for t in self.tables],
@@ -111,6 +119,9 @@ class NativePage:
 class NativeDocument:
     source_sha256: str
     pages: list[NativePage]
+    attachments: list[Attachment] | None = None
+    attachment_warnings: list[str] = field(default_factory=list)
+    image_sources: SourceImages | None = None
 
     def legacy_pages(self) -> list[LegacyPage]:
         return [p.legacy() for p in self.pages]

@@ -23,7 +23,7 @@ def extract(data: bytes) -> list[LegacyPage]:
 
 def convert(data:bytes, fmt:str, mode:str='editable'):
     if fmt == "md" and mode in {"editable", "visual", "layout"}:
-        return write_package(data, extract_document(data), render, layout=mode == "layout"), "zip"
+        return write_package(data, extract_document(data, include_assets=True), render, layout=mode == "layout"), "zip"
     if mode not in {"editable", "visual"}:
         raise ValueError("Unknown export mode for this format")
     pages=extract(data); out=BytesIO()
