@@ -192,7 +192,8 @@ function Workspace() {
     <header>
       <div className="brand"><span className="brand-mark" aria-hidden="true">A</span><span>Azeo <strong>Document Studio</strong></span></div>
       {active && <div className="tools">{openButton}
-        {active.kind === "pdf" && <button disabled={busy || !tabs.some(t=>t.kind==="pdf" && t.id!==active.id)}
+        {active.viewer_only ? <span title="Editing and whole-document processing support up to 100 pages and 50 MiB.">Large PDF · reading mode</span> : <>
+        {active.kind === "pdf" && <button disabled={busy || !tabs.some(t=>t.kind==="pdf" && !t.viewer_only && t.id!==active.id)}
           title="Compare with another open PDF" onClick={()=>setCompareOpen(true)}>Compare PDF…</button>}
         {active.kind === "pdf" && active.signing && <button disabled={busy} onClick={() => setCertificatesOpen(true)}>Certificates…</button>}
         {active.kind==="pdf" && <button disabled={busy} onClick={()=>setPrivacyOpen(true)}>PDF privacy…</button>}
@@ -214,6 +215,7 @@ function Workspace() {
           <button disabled={busy} onClick={() => dispatch.current("export")}>Export Markdown…</button></>}
         <button disabled={busy} onClick={() => dispatch.current(active.kind === "pdf" ? "export" : "save")}>
           {name(active.kind === "pdf" ? "export" : "save")}</button>
+        </>}
       </div>}
     </header>
     {active ? <>
@@ -239,7 +241,7 @@ function Workspace() {
         <button className="close-tab" disabled={busy} aria-label="Close active tab" title="Close active tab" onClick={() => dispatch.current("close")}>×</button>
       </div>
       <section role="tabpanel" id="document-panel" aria-labelledby={"tab-" + active.id}>
-        {active.kind === "pdf" ? <PdfView key={active.id + "/" + active.revision} tab={active} others={tabs.filter(t => t.kind === "pdf" && t.id !== active.id)}
+        {active.kind === "pdf" ? <PdfView key={active.id + "/" + active.revision} tab={active} others={tabs.filter(t => t.kind === "pdf" && !t.viewer_only && t.id !== active.id)}
           busy={busy} perform={op => { void pdfOperation(active,op); }} data={viewerData} change={patch => change(active.id, patch)} /> :
           <MarkdownEditor key={active.id} tab={active} busy={busy} change={patch => change(active.id, patch)}/>}
       </section>
@@ -248,7 +250,7 @@ function Workspace() {
       <h1>Open a document</h1><p>Choose a local PDF, Markdown, Word, Excel or PowerPoint file.</p>{openButton}
     </section>}
     {error && <div className="error" role="alert">{error}</div>}
-    {compareOpen && active && <ComparePanel before={active} revisions={tabs.filter(t=>t.kind==="pdf" && t.id!==active.id)}
+    {compareOpen && active && <ComparePanel before={active} revisions={tabs.filter(t=>t.kind==="pdf" && !t.viewer_only && t.id!==active.id)}
       busy={busy} close={()=>setCompareOpen(false)} compare={async other=>{
         if (locked.current) throw Error("Another operation is running.");
         locked.current=true; setBusy(true);

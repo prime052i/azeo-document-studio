@@ -3,7 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 export type Bounds = [number, number, number, number];
 export type Layer = { width: number; height: number; glyphs: [string, Bounds | null][] };
 export type Bookmark = { title: string; level: number; page: number | null };
-export type Query = { kind: "preview" | "thumbnail" | "text" | "outline" | "layer" }
+export type Query = { kind: "preview" | "thumbnail" | "text" | "pagetext" | "outline" | "layer" }
   | { kind: "tile"; column: number; row: number };
 
 type Request = { priority: number; run: () => Promise<void> };
@@ -74,14 +74,14 @@ export class ViewerData {
 
 export type Hit = { page: number; start: number; end: number };
 
-export function findMatches(pages: string[], query: string): { hits: Hit[]; truncated: boolean } {
+export function findMatches(pages: string[], query: string, firstPage = 0): { hits: Hit[]; truncated: boolean } {
   if (!query.trim()) return { hits: [], truncated: false };
   const pattern = new RegExp(query.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "giu");
   const hits: Hit[] = [];
   for (const [page, text] of pages.entries()) {
     for (const match of text.matchAll(pattern)) {
       if (hits.length === 1000) return { hits, truncated: true };
-      hits.push({ page, start: match.index!, end: match.index! + match[0].length });
+      hits.push({ page: firstPage + page, start: match.index!, end: match.index! + match[0].length });
     }
   }
   return { hits, truncated: false };

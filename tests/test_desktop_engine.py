@@ -98,8 +98,50 @@ def test_rejected_inputs_have_distinct_content_free_statuses(tmp_path):
     buf = BytesIO()
     writer.write(buf)
     source = tmp_path / "source.pdf"
-    for content, status in [(b"not a PDF", 9), (b"%PDF-1.7\n", 11), (buf.getvalue(), 10)]:
+    for operation, content, status in [("inspect-info", b"not a PDF", 9), ("inspect-info", b"%PDF-1.7\n", 11),
+                                       ("inspect", buf.getvalue(), 10)]:
         source.write_bytes(content)
         with pytest.raises(PdfInputError) as error:
-            run_worker(["1", "inspect-info", str(source), str(tmp_path / "output"), "0"])
+            run_worker(["1", operation, str(source), str(tmp_path / "output"), "0"])
         assert error.value.status == status
+
+
+@pytest.mark.parametrize(("pages", "attachment_mib"), [(1020, 0), (3, 51), (5000, 0)])
+def test_viewer_opens_large_pdf_and_reads_distant_pages(tmp_path, pages, attachment_mib):
+    from large_pdf_sample import write_large_pdf
+
+    source, output = tmp_path / "source.pdf", tmp_path / "info"
+    write_large_pdf(source, pages, attachment_mib)
+    run_worker(["1", "inspect-info", str(source), str(output), "0"])
+    info = json.loads(output.read_text())
+    assert info["pages"] == pages and info["export_profiles"] == []
+    adapter = run_worker.__globals__
+    with adapter["viewer_document"](source) as doc:
+        for index in (0, pages // 2, pages - 1):
+            assert json.loads(adapter["view"](doc, "pagetext", str(index))) == [f"Reader qualification page {index + 1}"]
+            with Image.open(BytesIO(adapter["view"](doc, "preview", str(index)))) as image:
+                assert image.format == "PNG" and image.width > 0
+
+
+def test_viewer_reports_upper_bounds_and_encryption(tmp_path):
+    from large_pdf_sample import write_large_pdf
+    from pypdf import PdfWriter
+    from azeo_document_studio.native_pdf import PdfInputError
+
+    source, output = tmp_path / "source.pdf", tmp_path / "info"
+    def rejected(status):
+        with pytest.raises(PdfInputError) as error:
+            run_worker(["1", "inspect-info", str(source), str(output), "0"])
+        assert error.value.status == status and not output.exists()
+
+    write_large_pdf(source, 5001)
+    rejected(14)
+    with source.open("r+b") as stream:
+        stream.truncate(2 * 1024**3 + 1)
+    rejected(13)
+    for password in ("", "password"):
+        writer = PdfWriter()
+        writer.add_blank_page(100, 100)
+        writer.encrypt(password, "owner")
+        writer.write(source)
+        rejected(3)

@@ -14,6 +14,8 @@ use std::{
 use tempfile::{NamedTempFile, TempDir};
 
 const MAX_PDF: u64 = 50 * 1024 * 1024;
+const MAX_VIEW_BYTES: u64 = 2 * 1024 * 1024 * 1024;
+const MAX_VIEW_PAGES: usize = 5000;
 pub const MAX_MARKDOWN: usize = 2 * 1024 * 1024;
 const MAX_TABS: usize = 8;
 
@@ -53,6 +55,7 @@ impl ExportProfile {
 
 #[derive(Serialize)]
 pub struct Opened {
+    pub viewer_only: bool,
     pub id: String,
     pub name: String,
     pub kind: Kind,
@@ -118,6 +121,7 @@ impl Documents {
         self.next += 1;
         let id = self.next.to_string();
         let opened = Opened {
+            viewer_only: document.viewer_only(),
             id: id.clone(),
             name: document.name.clone(),
             kind: document.kind,
@@ -147,6 +151,7 @@ impl Documents {
         if doc.kind != Kind::Pdf || doc.revision != revision {
             return Err("The PDF changed. Retry with the current view.".into());
         }
+        doc.check_processing()?;
         Ok(doc)
     }
 
@@ -240,13 +245,13 @@ pub fn snapshot(path: &Path, job: &Job) -> Result<(Document, Option<String>), St
     let limit = if office {
         32 * 1024 * 1024
     } else if kind == Kind::Pdf {
-        MAX_PDF
+        MAX_VIEW_BYTES
     } else {
         MAX_MARKDOWN as u64
     };
     if !info.is_file() || info.len() > limit {
         return Err(
-            "Choose a regular file within the size limit (50 MiB PDF, 32 MiB Office, 2 MiB Markdown).".into(),
+            "Choose a regular file within the size limit (2 GiB PDF, 32 MiB Office, 2 MiB Markdown).".into(),
         );
     }
     let folder = private_dir("azeo-tab-").map_err(|_| "Cannot create a local session.")?;
@@ -302,10 +307,22 @@ pub fn snapshot(path: &Path, job: &Job) -> Result<(Document, Option<String>), St
         {
             let mut copy = File::create(doc.folder.path().join("source.pdf"))
                 .map_err(|_| "Cannot store a local snapshot.")?;
-            doc.bytes =
-                io::copy(&mut bounded, &mut copy).map_err(|_| "Cannot copy the selected PDF.")?;
-            if doc.bytes > limit {
-                return Err("PDF exceeds 50 MiB.".into());
+            let mut buffer = vec![0; 1024 * 1024];
+            doc.bytes = 0;
+            loop {
+                job.check()?;
+                let count = bounded
+                    .read(&mut buffer)
+                    .map_err(|_| "Cannot read the selected PDF.")?;
+                if count == 0 {
+                    break;
+                }
+                doc.bytes += count as u64;
+                if doc.bytes > limit {
+                    return Err("PDF viewing supports files up to 2 GiB.".into());
+                }
+                copy.write_all(&buffer[..count])
+                    .map_err(|_| "Cannot store the PDF snapshot.")?;
             }
         }
         #[derive(Deserialize)]
@@ -323,7 +340,7 @@ pub fn snapshot(path: &Path, job: &Job) -> Result<(Document, Option<String>), St
         let bytes = doc.engine("inspect-info", 0, 512, job)?;
         let info: Info =
             serde_json::from_slice(&bytes).map_err(|_| "Invalid PDF adapter capabilities.")?;
-        if !(1..=100).contains(&info.pages) {
+        if !(1..=MAX_VIEW_PAGES).contains(&info.pages) {
             return Err("PDF adapter returned an invalid page count.".into());
         }
         doc.pages = info.pages;
@@ -340,6 +357,20 @@ pub fn snapshot(path: &Path, job: &Job) -> Result<(Document, Option<String>), St
 }
 
 impl Document {
+    fn viewer_only(&self) -> bool {
+        self.kind == Kind::Pdf && (self.pages > 100 || self.bytes > MAX_PDF)
+    }
+
+    fn check_processing(&self) -> Result<(), String> {
+        if self.viewer_only() {
+            return Err(
+                "This PDF opens in reading mode. Processing supports up to 100 pages and 50 MiB."
+                    .into(),
+            );
+        }
+        Ok(())
+    }
+
     fn engine(
         &self,
         operation: &str,
@@ -416,6 +447,9 @@ impl Document {
         job: &Job,
         input: Option<&[u8]>,
     ) -> Result<Vec<u8>, String> {
+        if operation != "inspect-info" {
+            self.check_processing()?;
+        }
         let output = NamedTempFile::new_in(self.folder.path())
             .map_err(|_| "Cannot allocate a local output.")?;
         let mut grants = Grants::read(source);
@@ -453,6 +487,8 @@ impl Document {
                 Some(9) => "The selected file has no PDF header. Check that the download contains a PDF.",
                 Some(10) => "This operation supports PDFs containing 1–100 pages.",
                 Some(11) => "The PDF page tree could not be read. Check that the file downloaded completely.",
+                Some(13) => "PDF viewing supports files up to 2 GiB.",
+                Some(14) => "PDF viewing supports up to 5,000 pages.",
                 Some(12) => "PDFium could not read this PDF for the requested operation.",
                 Some(4) => "Forms and signed PDFs are read-only in the page editor.",
                 Some(7) => "Object edit unavailable. Check the selected occurrence, text and box dimensions.",
@@ -543,6 +579,7 @@ impl Document {
         let mut protected_inputs = self.protected_inputs.clone();
         if let Some(doc) = other {
             Arc::make_mut(&mut protected_inputs).extend(doc.protected_inputs.iter().cloned());
+            doc.check_processing()?;
             args.push(doc.source().into_os_string());
         }
         let bytes = self.engine_args("edit", &args, MAX_PDF, job)?;

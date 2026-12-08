@@ -4,9 +4,9 @@ Status: B = baseline implemented, partial or limited as described; P = planned; 
 
 | ID | Feature | Status | Acceptance / limitation |
 |---|---|---|---|
-| PDF-01 | Open/render/navigate | B | PNG pages in browser and native Mac workspace, per-tab navigation |
+| PDF-01 | Open/render/navigate | B | PNG pages in browser and native Mac workspace. Native reading mode opens up to 5,000 pages and 2 GiB, with direct page navigation. [Large PDF evidence](evidence/large-pdf-viewer.md) |
 | PDF-02 | Zoom/pan/continuous/dual/fullscreen | B | Native fit, width and 200% detail with on-demand tiles and bounded cache. Continuous/dual page and fullscreen pending. |
-| PDF-03 | Text select/copy/search | B | Native macOS selection, plain-text copy and document-wide literal search with glyph highlights. [Evidence](evidence/milestone-0.4.md) |
+| PDF-03 | Text select/copy/search | B | Native macOS selection, plain-text copy and literal search with glyph highlights. Reading mode searches the current page. Smaller PDFs support document-wide search. [Evidence](evidence/milestone-0.4.md) |
 | PDF-04 | Thumbnails/bookmarks/outline/layers | B | Lazy thumbnails and local outline destinations. Simple default layer visibility is editable. Bookmark editing remains pending. |
 | PDF-05 | Comments, highlights, shapes, stamps | B | Native editor and local API write standard text notes and highlights. Reopened and rendered on four page rotations. Standard stamps with visible appearances are available. Shape authoring remains pending. [Evidence](evidence/milestone-0.6.md) |
 | PDF-06 | Edit existing text and images | B | Replace an isolated ASCII text run within its original standard-font width or move and resize one image placement. Clipped or unsupported content stays read-only. [Evidence](evidence/milestone-0.18.md) |

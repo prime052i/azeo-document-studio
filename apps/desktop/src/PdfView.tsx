@@ -19,9 +19,11 @@ export function PdfView({ tab, change, data, others, busy, perform }: { tab: Tab
   const changeRef = useRef(change);
   changeRef.current = change;
   const outline = useViewerResult<Bookmark[]>(data, tab.id, 0, "outline", panel === "outline");
-  const index = useViewerResult<string[]>(data, tab.id, 0, "text", finding && Boolean(query.trim()));
-  const { hits, truncated } = useMemo(() => findMatches(index?.value ?? [], query), [index?.value, query]);
-  const hit = finding ? hits[active] : undefined;
+  const firstPage = tab.viewer_only ? tab.page : 0;
+  const index = useViewerResult<string[]>(data, tab.id, firstPage, tab.viewer_only ? "pagetext" : "text", finding && Boolean(query.trim()));
+  const { hits, truncated } = useMemo(() => findMatches(index?.value ?? [], query, firstPage), [index?.value, query, firstPage]);
+  const selected = active < hits.length ? active : 0;
+  const hit = finding ? hits[selected] : undefined;
   useEffect(() => { if (hit) changeRef.current({ page: hit.page }); }, [hit]);
   useEffect(() => { if (finding) field.current?.focus(); }, [finding]);
   useEffect(() => {
@@ -37,11 +39,14 @@ export function PdfView({ tab, change, data, others, busy, perform }: { tab: Tab
   const step = (direction: number) => { if (hits.length) setActive(n => (n + direction + hits.length) % hits.length); };
   const closeFind = () => { setFinding(false); findButton.current?.focus(); };
 
+  const start = tab.viewer_only ? Math.floor(tab.page / 24) * 24 : 0;
+  const count = tab.viewer_only ? Math.min(24, tab.pages - start) : tab.pages;
+
   return <div className="pdf-view">
     <nav className={"pages" + (showNav ? " expanded" : "")} aria-label="PDF navigation">
       <label>Navigation <select aria-label="Navigation panel" value={panel} onChange={e => setPanel(e.target.value)}>
         <option value="pages">Pages</option><option value="outline">Outline</option></select></label>
-      {panel === "pages" ? Array.from({ length: tab.pages }, (_, page) => <button key={page}
+      {panel === "pages" ? Array.from({ length: count }, (_, i) => start + i).map(page => <button key={page}
         aria-label={"Page " + (page+1)} aria-current={page === tab.page ? "page" : undefined} onClick={() => go(page)}>
         <Thumbnail data={data} id={tab.id} page={page}/>{page+1}</button>) :
         outline?.value?.length ? outline.value.map((b, i) => <button key={i} disabled={b.page === null}
@@ -52,10 +57,18 @@ export function PdfView({ tab, change, data, others, busy, perform }: { tab: Tab
       <div className="viewer-bar">
         <button className="toggle-nav" aria-expanded={showNav} onClick={() => setShowNav(!showNav)}>Navigation</button>
         <span>Page {tab.page+1} of {tab.pages}</span>
+        {tab.viewer_only && <form onSubmit={event => {
+          event.preventDefault();
+          const input = event.currentTarget.elements.namedItem("page") as HTMLInputElement;
+          if (input.reportValidity()) go(input.valueAsNumber - 1);
+        }}>
+          <input key={tab.page} name="page" type="number" aria-label="Go to page" required min={1} max={tab.pages} defaultValue={tab.page+1}/>
+          <button type="submit">Go</button>
+        </form>}
         <button aria-label="Previous page" disabled={!tab.page} onClick={() => go(tab.page-1)}>‹</button>
         <button aria-label="Next page" disabled={tab.page === tab.pages-1} onClick={() => go(tab.page+1)}>›</button>
         <button ref={findButton} aria-expanded={finding} onClick={() => finding ? closeFind() : setFinding(true)}>Find</button>
-        <button disabled={busy} aria-expanded={tab.editingPdf} onClick={() => change({editingPdf:!tab.editingPdf})}>Edit PDF</button>
+        {!tab.viewer_only && <button disabled={busy} aria-expanded={tab.editingPdf} onClick={() => change({editingPdf:!tab.editingPdf})}>Edit PDF</button>}
         <label>Zoom <select value={tab.zoom} onChange={e => change({ zoom: e.target.value })}>
           <option value="fit">Fit page</option><option value="width">Fit width</option><option value="actual">200% detail</option>
         </select></label>
@@ -64,10 +77,10 @@ export function PdfView({ tab, change, data, others, busy, perform }: { tab: Tab
         if (e.key === "Escape") closeFind();
         if (e.key === "Enter" && e.target === field.current) step(e.shiftKey ? -1 : 1);
       }}>
-        <input ref={field} type="search" aria-label="Find text in PDF" maxLength={256} value={query}
+        <input ref={field} type="search" aria-label={tab.viewer_only ? "Find text on current page" : "Find text in PDF"} placeholder={tab.viewer_only ? "Find on this page" : undefined} maxLength={256} value={query}
           onChange={e => { setActive(0); setQuery(e.target.value); }}/>
         <span aria-live="polite">{!query.trim() ? "" : index?.error || (!index?.value ? "Searching…" :
-          hits.length ? `${active+1} of ${hits.length}${truncated ? "+" : ""}` : "No matches")}</span>
+          hits.length ? `${selected+1} of ${hits.length}${truncated ? "+" : ""}` : "No matches")}</span>
         <button disabled={!hits.length} onClick={() => step(-1)} aria-label="Previous match">‹</button>
         <button disabled={!hits.length} onClick={() => step(1)} aria-label="Next match">›</button>
         <button onClick={closeFind}>Done</button>

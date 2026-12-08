@@ -2,6 +2,11 @@
 
 The Tauri 2 development shell opens up to eight local PDF, Markdown and supported Office documents. Each tab keeps its page, zoom or draft. The File menu and toolbar open native file panels. PDF export calls the same versioned Markdown package adapter as the browser. Markdown Save As writes a separate file. The PDF viewer supports native text selection, document search, thumbnails, outline and tiled detail zoom. Browser preview, Office exports and browser print remain available via the repository's Python entry point.
 
+
+## Read a large PDF
+
+Use **Open document…** to open a PDF up to 5,000 pages and 2 GiB. Documents above 100 pages or 50 MiB open in reading mode. Enter a page number and choose **Go** to jump directly to that page. **Find** searches the current page in reading mode. Editing, conversion and print preparation support documents up to 100 pages and 50 MiB.
+
 ## Build and run
 
 Use an architecture-matched Python 3.10–3.14 virtual environment, stable Rust and Node 22.12 or newer. macOS requires the Apple command-line developer tools and SDK. Windows requires the MSVC C++ build tools, Windows SDK and WebView2 runtime. The Python bundler runs on the target operating system and CPU. The repository's Mac verification used Apple Silicon.

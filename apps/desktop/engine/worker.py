@@ -1,16 +1,17 @@
 """Private desktop adapter. Only the Rust host supplies filesystem paths."""
-from contextlib import closing
+from contextlib import closing, contextmanager
 from dataclasses import asdict
 import json
 from pathlib import Path
 import sys
-from typing import BinaryIO
+from typing import BinaryIO, Iterator
 
 import pypdfium2 as pdfium
+from pypdfium2 import raw
 
 from azeo_document_studio.docling_layout import available as layout_available
 from azeo_document_studio.markdown_package import write_package
-from azeo_document_studio.native_pdf import MAX_BYTES, PdfInputError, extract_document, inspect
+from azeo_document_studio.native_pdf import MAX_BYTES, MAX_PAGES, PdfInputError, extract_document, inspect
 from azeo_document_studio.ocr_models import available_languages
 from azeo_document_studio.pdf_edit import Recognize, ReadOnlyPdf, UnsupportedCatalog, apply_edit, parse_edit
 from azeo_document_studio.pdf_objects import ObjectEditError
@@ -22,6 +23,33 @@ class NoNewText(ValueError):
     """The original already contains the available text."""
 
 
+MAX_VIEW_BYTES = 2 * 1024**3
+MAX_VIEW_PAGES = 5000
+
+
+@contextmanager
+def viewer_document(source: Path) -> Iterator[pdfium.PdfDocument]:
+    if source.stat().st_size > MAX_VIEW_BYTES:
+        raise PdfInputError(13, "PDF viewing supports files up to 2 GiB")
+    with source.open("rb") as stream:
+        if stream.read(5) != b"%PDF-":
+            raise PdfInputError(9, "Missing PDF header")
+    try:
+        document = pdfium.PdfDocument(source)
+    except pdfium.PdfiumError as error:
+        if error.err_code == raw.FPDF_ERR_PASSWORD:
+            raise PdfInputError(3, "Password-protected PDF") from error
+        raise PdfInputError(11, "Unreadable PDF page tree") from error
+    with closing(document):
+        if raw.FPDF_GetSecurityHandlerRevision(document) >= 0:
+            raise PdfInputError(3, "Password-protected PDF")
+        if not len(document):
+            raise PdfInputError(11, "Empty PDF page tree")
+        if len(document) > MAX_VIEW_PAGES:
+            raise PdfInputError(14, "PDF viewing supports up to 5,000 pages")
+        yield document
+
+
 def view(doc: pdfium.PdfDocument, operation: str, address: str) -> bytes:
     parts = [int(s) for s in address.split(",")]
     index = parts[0]
@@ -31,6 +59,8 @@ def view(doc: pdfium.PdfDocument, operation: str, address: str) -> bytes:
         return raster(doc, index, operation, *parts[1:])
     if operation == "layer":
         result = page_layer(doc, index)
+    elif operation == "pagetext":
+        result = ["".join(value for value, _ in page_layer(doc, index)["glyphs"])]
     elif operation == "outline":
         result = outline(doc)
     elif operation == "text":
@@ -60,15 +90,28 @@ def run(arguments: list[str]) -> None:
     protocol, operation, source, *options = arguments
     if protocol != "1":
         raise ValueError("Unsupported desktop protocol")
+    if operation == "viewer" and not options:
+        with viewer_document(Path(source)) as doc:
+            enable_form_appearances(doc)
+            serve(doc, sys.stdin.buffer, sys.stdout.buffer)
+        return
+    if operation == "inspect-info":
+        from azeo_document_studio.pdf_signatures import available as signing_available
+        destination, _ = options
+        with viewer_document(Path(source)) as doc:
+            pages = len(doc)
+        processable = pages <= MAX_PAGES and Path(source).stat().st_size <= MAX_BYTES
+        info = {"pages": pages, "layout": processable and layout_available(),
+                "signing": processable and signing_available(),
+                "ocr_languages": available_languages() if processable else [],
+                "export_profiles": ["word-semantic", "word-fixed", "excel-us", "excel-de", "powerpoint"]
+                if processable else []}
+        Path(destination).write_text(json.dumps(info), encoding="ascii")
+        return
     with Path(source).open("rb") as stream:
         data = stream.read(MAX_BYTES + 1)
     if len(data) > MAX_BYTES:
         raise PdfInputError(8, "This PDF exceeds the 50 MiB input limit")
-    if operation == "viewer" and not options:
-        with closing(pdfium.PdfDocument(data)) as doc:
-            enable_form_appearances(doc)
-            serve(doc, sys.stdin.buffer, sys.stdout.buffer)
-        return
     if operation == "edit" and len(options) in (2, 3):
         destination, request, *additional = options
         with Path(request).open("rb") as stream:
@@ -142,10 +185,6 @@ def run(arguments: list[str]) -> None:
         output = publish_markdown(data.decode("utf-8"), operation.removeprefix("publish-"))
     elif operation == "inspect":
         output = str(len(inspect(data).pages)).encode("ascii")
-    elif operation == "inspect-info":
-        from azeo_document_studio.pdf_signatures import available as signing_available
-        output = json.dumps({"pages": len(inspect(data).pages), "layout": layout_available(), "signing": signing_available(),
-                             "ocr_languages": available_languages(), "export_profiles": ["word-semantic", "word-fixed", "excel-us", "excel-de", "powerpoint"]}).encode("ascii")
     elif operation == "powerpoint":
         from azeo_document_studio.slide_export import editable_slides
         output = editable_slides(data)

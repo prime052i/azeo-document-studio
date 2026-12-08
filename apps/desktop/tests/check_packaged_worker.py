@@ -1,4 +1,5 @@
 """Verify the PDF engine in an unpacked native app using a synthetic legacy ZIP."""
+from io import BytesIO
 import json
 from pathlib import Path
 import subprocess
@@ -208,5 +209,39 @@ def check(executable: Path, layout: bool = False, ocr: bool = False, tables: boo
     print("Packaged worker passed inspection, rendering, mapped ZIP export and edited-copy reopen")
 
 
+def check_large_viewer(engine: Path) -> None:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "tests"))
+    from large_pdf_sample import write_large_pdf
+    from PIL import Image
+
+    with tempfile.TemporaryDirectory() as directory:
+        source = Path(directory) / "viewer.pdf"
+        info = Path(directory) / "info.json"
+        inspect = [str(engine), "1", "inspect-info", str(source), str(info), "0"]
+        for pages, attachment in ((1020, 0), (1020, 64), (5000, 64)):
+            write_large_pdf(source, pages, attachment)
+            subprocess.run(inspect, check=True, timeout=120)
+            assert json.loads(info.read_text())["pages"] == pages
+            indices = [0, pages // 2 - 1, pages - 1]
+            requests = "".join(f"preview {i}\npagetext {i}\n" for i in indices).encode("ascii")
+            viewer = subprocess.run([str(engine), "1", "viewer", str(source)], input=requests,
+                                    stdout=subprocess.PIPE, check=True, timeout=120)
+            frames = BytesIO(viewer.stdout)
+            for i in indices:
+                png = frames.read(int.from_bytes(frames.read(4), "big"))
+                with Image.open(BytesIO(png)) as image:
+                    assert image.format == "PNG"
+                    image.verify()
+                text = frames.read(int.from_bytes(frames.read(4), "big"))
+                assert json.loads(text) == [f"Reader qualification page {i + 1}"]
+            assert not frames.read()
+            print(f"Opened {pages} pages ({source.stat().st_size} bytes), verified first, middle and final pages")
+        write_large_pdf(source, 5001)
+        assert subprocess.run(inspect, timeout=120).returncode == 14
+        print("5,001 pages rejected at the viewer boundary")
+
+
 if __name__ == "__main__":
     check(Path(sys.argv[1]).resolve(), "--layout" in sys.argv[2:], "--ocr" in sys.argv[2:], "--tables" in sys.argv[2:], "--equations" in sys.argv[2:], "--word" in sys.argv[2:], "--excel" in sys.argv[2:], "--slides" in sys.argv[2:], "--office" in sys.argv[2:], "--print" in sys.argv[2:], "--objects" in sys.argv[2:], "--forms" in sys.argv[2:], "--privacy" in sys.argv[2:], "--signatures" in sys.argv[2:], "--compare" in sys.argv[2:], "--advanced" in sys.argv[2:])
+    if "--large-pdf" in sys.argv[2:]:
+        check_large_viewer(Path(sys.argv[1]).resolve())

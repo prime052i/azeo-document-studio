@@ -21,6 +21,7 @@ pub enum ViewerQuery {
     Layer,
     Outline,
     Text,
+    PageText,
     Tile { column: u8, row: u8 },
 }
 
@@ -31,6 +32,7 @@ impl ViewerQuery {
             Self::Thumbnail => ("thumbnail", 128 * 1024),
             Self::Layer => ("layer", MAX_FRAME),
             Self::Outline => ("outline", 4 * MIB),
+            Self::PageText => ("pagetext", 8 * MIB),
             Self::Text => ("text", 8 * MIB),
             Self::Tile { column, row } if column < 64 && row < 64 => {
                 return Ok((format!("tile {index},{column},{row}\n"), 3 * MIB));

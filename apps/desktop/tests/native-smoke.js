@@ -22,6 +22,29 @@
       expect($(".paper").naturalWidth > 0,"valid PDF remains open");
       await invoke("smoke_result",{passed:true,detail:"Truncated input reported with a specific reason; valid PDF remains open"});return;
     }
+    if (pdf?.textContent.includes("Large viewer sample.pdf")) {
+      const pageIsReady = number => $(".paper")?.naturalWidth > 0 &&
+        $(".paper").alt.endsWith(", page " + number) &&
+        $(".text-layer text")?.textContent === "Reader qualification page " + number;
+      await until(() => pageIsReady(1), "first page image and selectable text");
+      for (const page of [510, 1020, 2500, 5000]) {
+        const input = $('[aria-label="Go to page"]');
+        input.value = String(page);
+        input.form.requestSubmit();
+        await until(() => pageIsReady(page), "image and text on page " + page);
+        expect(document.querySelectorAll("nav.pages button").length <= 24, "bounded thumbnails");
+      }
+      expect(![...document.querySelectorAll("button")].some(b => b.textContent === "Edit PDF"), "reading mode");
+      [...document.querySelectorAll("button")].find(b => b.textContent === "Find").click();
+      await until(() => $('[aria-label="Find text on current page"]'), "current page search field");
+      const search = $('[aria-label="Find text on current page"]');
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(search, "5000");
+      search.dispatchEvent(new Event("input", {bubbles:true}));
+      await until(() => $(".find-bar")?.textContent.includes("1 of 1"), "current page find");
+      await until(() => $('[role=alert]')?.textContent.includes("up to 5,000 pages"), "over-limit PDF message");
+      await invoke("smoke_result", {passed:true, detail:"5,000-page PDF opened. Verified pages 1, 510, 1020, 2500 and 5000, bounded thumbnails and current-page Find."});
+      return;
+    }
     const original = tabs.find(t => t.textContent.includes("Compare original.pdf"));
     if (original) {
       original.click();

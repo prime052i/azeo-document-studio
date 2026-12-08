@@ -36,6 +36,12 @@ def main() -> None:
             writer.append_pages_from_reader(reader)
             writer.add_outline_item("Measurements", 1)
             writer.write(pdf)
+        large = "--large-pdf" in sys.argv[2:]
+        if large:
+            sys.path.insert(0, str(REPO / "tests"))
+            from large_pdf_sample import write_large_pdf
+            pdf = work / "Large viewer sample.pdf"
+            write_large_pdf(pdf, 5000, 64)
         benchmark = "--benchmark" in sys.argv[2:]
         if benchmark:
             pdf = work / "100 pages.pdf"
@@ -189,6 +195,10 @@ def main() -> None:
             env["AZEO_SMOKE_CAPTURE_EDITOR"] = "1"
         binary = Path(sys.argv[1]).resolve()
         paths = [str(first), str(pdf)]
+        if large:
+            oversized = work / "Above page limit.pdf"
+            write_large_pdf(oversized, 5001)
+            paths.append(str(oversized))
         if diagnostic:
             truncated = work / "Incomplete.pdf"
             truncated.write_bytes(b"%PDF-1.7\n")
@@ -210,7 +220,7 @@ def main() -> None:
         assert not leftovers, f"Native shutdown left {len(leftovers)} document or worker directories"
         if capture:
             shutil.copyfile(work / "editor.png", capture)
-        if diagnostic:
+        if diagnostic or large:
             assert pdf.read_bytes() == pdf_source
             return
         if advanced:
