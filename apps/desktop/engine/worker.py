@@ -87,7 +87,10 @@ def run(arguments: list[str]) -> None:
         output = str(len(inspect(data).pages)).encode("ascii")
     elif operation == "inspect-info":
         output = json.dumps({"pages": len(inspect(data).pages), "layout": layout_available(),
-                             "ocr_languages": available_languages(), "export_profiles": ["word-semantic", "word-fixed"]}).encode("ascii")
+                             "ocr_languages": available_languages(), "export_profiles": ["word-semantic", "word-fixed", "excel-us", "excel-de"]}).encode("ascii")
+    elif operation in {"excel-us", "excel-de"}:
+        from azeo_document_studio.table_workbook import structured_workbook
+        output = structured_workbook(extract_document(data), pdf=data, locale="en-US" if operation=="excel-us" else "de-DE")
     elif operation in {"word-semantic", "word-fixed"}:
         from azeo_document_studio.word_export import fixed_document, semantic_document
         output = fixed_document(data) if operation == "word-fixed" else semantic_document(data)

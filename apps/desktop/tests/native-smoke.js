@@ -77,21 +77,23 @@
       return;
     }
     expect(document.activeElement === pdf, "active PDF tab receives keyboard focus");
-    const word = pdf.textContent.match(/Word (semantic|fixed)\.pdf/);
-    if (word) {
+    const office = pdf.textContent.match(/(Word|Excel) (semantic|fixed|us|de)\.pdf/);
+    if (office) {
+      const profile = office[1].toLowerCase()+"-"+office[2];
+      const extension = office[1] === "Word" ? "docx" : "xlsx";
       const select = $(".tools label select");
-      expect(select, "worker advertises Word export");
-      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value").set.call(select, "word-"+word[1]);
+      expect(select, "worker advertises Office export");
+      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value").set.call(select, profile);
       select.dispatchEvent(new Event("change", {bubbles:true}));
-      await until(() => select.value === "word-"+word[1], "select Word profile");
-      const exportWord = async () => { await invoke("smoke_select_export"); $(".tools button:last-child").click(); };
-      await exportWord();
+      await until(() => select.value === profile, "select Office profile");
+      const exportOffice = async () => { await invoke("smoke_select_export"); $(".tools button:last-child").click(); };
+      await exportOffice();
       const cancel = () => [...document.querySelectorAll("button")].find(b => b.textContent === "Cancel operation");
-      await until(cancel,"Word export cancellation available"); cancel().click();
-      await until(() => $("footer [role=status]").textContent === "Operation cancelled","Word export cancelled");
-      await exportWord();
-      await until(() => $("footer [role=status]").textContent === "Saved Calibration.docx","Word export saved");
-      await invoke("smoke_result", {passed:true, detail:"Cancelled and exported "+word[1]+" Word document"});
+      await until(cancel,"Office export cancellation available"); cancel().click();
+      await until(() => $("footer [role=status]").textContent === "Operation cancelled","Office export cancelled");
+      await exportOffice();
+      await until(() => $("footer [role=status]").textContent === "Saved Calibration."+extension,"Office export saved");
+      await invoke("smoke_result", {passed:true, detail:"Cancelled and exported "+profile});
       return;
     }
     if (pdf.textContent.includes("French scan.pdf")) {

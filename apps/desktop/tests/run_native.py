@@ -67,6 +67,12 @@ def main() -> None:
             writer.append_pages_from_reader(PdfReader(BytesIO(drawing.getvalue())))
             writer.add_attachment("metadata.txt", b"reference")
             writer.write(pdf)
+        excel_locale = next((p for p in ("us","de") if "--excel-"+p in sys.argv[2:]), None)
+        if excel_locale:
+            sys.path.insert(0,str(REPO/"tests"))
+            from table_samples import measurement_tables
+            pdf = work / f"Excel {excel_locale}.pdf"
+            pdf.write_bytes(measurement_tables())
         word_profile = next((p for p in ("semantic","fixed") if "--word-"+p in sys.argv[2:]), None)
         if word_profile:
             sys.path.insert(0, str(REPO / "tests"))
@@ -133,6 +139,14 @@ def main() -> None:
         if capture:
             shutil.copyfile(work / "editor.png", capture)
         if benchmark:
+            return
+        if excel_locale:
+            from openpyxl import load_workbook
+            book = load_workbook(work/"Calibration.xlsx")
+            assert book["Table 1"]["B7"].value == (2.5 if excel_locale=="us" else 2500)
+            assert book["Table 1"]["D4"].data_type=="s"
+            assert book["Cell evidence"].max_row==25 and len(book["Table images"]._images)==2
+            assert pdf.read_bytes()==pdf_source
             return
         if word_profile:
             from docx import Document

@@ -81,3 +81,7 @@ The browser export **Word formula review** creates a formula companion with sour
 ## Word reconstruction profiles
 
 Choose **Editable Word** or **Fixed-layout Word** in the native export format menu. The development browser exposes the same profiles. Editable Word infers headings and paragraphs, reconstructs native table merges, includes recognized equations and adds the original page rendering for comparison. Complex layouts may require edits. Fixed-layout Word puts the rendered page at its original physical size in a Word section. Its content is a page image. Each profile includes a bookmark-based XML source map inside the DOCX. Independent rendering passed the exact raster-size check on US Letter. The renderer rounded two custom-size page rasters by one pixel. [Word reconstruction evidence](evidence/milestone-0.13.md)
+
+## Typed Excel profiles
+
+Select **Typed Excel · US locale** or **Typed Excel · German locale** for native Excel numbers and dates. Choose the locale used in the source PDF. For example, the displayed value `+2.500` means 2.5 in the US profile and 2500 in the German profile. Both preserve the original text in **Cell evidence**. Each row maps a workbook cell to its PDF coordinates, unit and table. **Table images** provides source crops. The string-only workbook remains available in the browser. [Excel qualification](evidence/milestone-0.14.md)

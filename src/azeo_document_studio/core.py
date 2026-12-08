@@ -30,6 +30,9 @@ def convert(data:bytes, fmt:str, mode:str='editable'):
     if fmt == "docx" and mode == "equations":
         from .equation_word import formula_document
         return formula_document(data, extract_document(data, include_equations=True), render), "docx"
+    if fmt == "xlsx" and mode in {"typed-en-US","typed-de-DE"}:
+        from .table_workbook import structured_workbook
+        return structured_workbook(extract_document(data),pdf=data,locale="en-US" if mode=="typed-en-US" else "de-DE"), "xlsx"
     if fmt == "xlsx" and mode == "structured":
         from .table_workbook import structured_workbook
         return structured_workbook(extract_document(data)), "xlsx"

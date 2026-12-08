@@ -6,6 +6,8 @@ from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
 from openpyxl.worksheet.worksheet import Worksheet
 
 from .document_model import NativeDocument
+from .excel_evidence import CellEvidence
+from .excel_values import Locale
 from .table_grid import groups
 
 
@@ -17,13 +19,16 @@ def literal(sheet: Worksheet, row: int, column: int, value: str) -> None:
     cell.data_type = "s"
 
 
-def structured_workbook(document: NativeDocument) -> bytes:
+def structured_workbook(document: NativeDocument, *, pdf: bytes | None = None, locale: Locale | None = None) -> bytes:
     book = Workbook()
     sources = book.active
     sources.title = "Sources"
     sources.append(["Sheet", "Source page", "Table ID", "First Excel row", "Last Excel row",
                     "Repeated header rows", "Left (pt)", "Top (pt)", "Right (pt)", "Bottom (pt)", "Review"])
     sources.freeze_panes = "A2"
+    if (pdf is None) != (locale is None):
+        raise ValueError("Typed Excel export requires source bytes and an explicit locale")
+    evidence = CellEvidence(book, pdf, locale) if pdf is not None and locale is not None else None
     for index, fragments in enumerate(groups(document), 1):
         if index > 512:
             raise ValueError("The structured workbook exceeds 512 table sheets")
@@ -46,6 +51,8 @@ def structured_workbook(document: NativeDocument) -> bytes:
                     row, col = offset+cell.row+1, cell.column+1
                     sheet.merge_cells(start_row=row, start_column=col, end_row=row+cell.row_span-1,
                                       end_column=col+cell.column_span-1)
+            if evidence is not None:
+                evidence.add(sheet,fragment,offset)
             first = offset+1
             offset += len(table.rows)
             sources.append([sheet.title, fragment.page.number, table.id, first, offset,
@@ -56,6 +63,8 @@ def structured_workbook(document: NativeDocument) -> bytes:
             sources.append([None, page.number, None, None, None, None, None, None, None, None,
                             "No ruled native table detected."])
     book.properties.description = f"Source PDF SHA-256 {document.source_sha256}. Coordinates use the rotated visible page in points."
+    if locale:
+        book.properties.description += f" Source locale {locale}."
     output = BytesIO()
     book.save(output)
     return output.getvalue()

@@ -8,7 +8,7 @@ from zipfile import ZipFile
 from playwright.sync_api import expect, sync_playwright
 
 
-def check_export(port: int = 8765, layout: bool = False, ocr: bool = False, tables: bool = False, equations: bool = False, word: bool = False) -> None:
+def check_export(port: int = 8765, layout: bool = False, ocr: bool = False, tables: bool = False, equations: bool = False, word: bool = False, excel: bool = False) -> None:
     url = f"http://127.0.0.1:{port}"
     with ZipFile(Path(__file__).parent / "fixtures" / "native-map-0.1.zip") as old:
         pdf = old.read("source.pdf")
@@ -44,6 +44,19 @@ def check_export(port: int = 8765, layout: bool = False, ocr: bool = False, tabl
         page.get_by_role("button", name="Close PDF").click()
         expect(page.locator("#status")).to_have_text("PDF closed")
         print("Chrome", browser.version, "PASS open, render, extract, preview table, download ZIP, verify map and close")
+        if excel:
+            from openpyxl import load_workbook
+            from table_samples import measurement_tables
+            page.locator("#file").set_input_files({"name":"excel.pdf","mimeType":"application/pdf","buffer":measurement_tables()})
+            expect(page.locator("#status")).to_have_text("PDF opened")
+            for locale, expected in (("us",2.5),("de",2500)):
+                page.locator("#fmt").select_option("excel-"+locale)
+                with page.expect_download() as event:
+                    page.get_by_role("button", name="Export", exact=True).click()
+                downloaded = Path(tmp)/(locale+".xlsx")
+                event.value.save_as(downloaded)
+                assert load_workbook(downloaded)["Table 1"]["B7"].value==expected
+            print("Chrome typed Excel locale downloads passed")
         if word:
             from docx import Document
             from word_samples import word_pages
@@ -105,4 +118,4 @@ def check_export(port: int = 8765, layout: bool = False, ocr: bool = False, tabl
 
 
 if __name__ == "__main__":
-    check_export(int(sys.argv[1]) if len(sys.argv) > 1 else 8765, "--layout" in sys.argv[2:], "--ocr" in sys.argv[2:], "--tables" in sys.argv[2:], "--equations" in sys.argv[2:], "--word" in sys.argv[2:])
+    check_export(int(sys.argv[1]) if len(sys.argv) > 1 else 8765, "--layout" in sys.argv[2:], "--ocr" in sys.argv[2:], "--tables" in sys.argv[2:], "--equations" in sys.argv[2:], "--word" in sys.argv[2:], "--excel" in sys.argv[2:])

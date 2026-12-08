@@ -215,6 +215,7 @@ async fn save_document(
         match (doc.kind, profile) {
             (Kind::Markdown, _) => "Review-copy.md",
             (_, ExportProfile::Markdown) => "Calibration.zip",
+            (_, ExportProfile::ExcelUs | ExportProfile::ExcelDe) => "Calibration.xlsx",
             _ => "Calibration.docx",
         },
     )
