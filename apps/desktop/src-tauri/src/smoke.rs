@@ -90,8 +90,7 @@ pub fn smoke_select_export(selection: tauri::State<'_, ExportSelection>) {
 
 pub fn take_export_selection(
     window: &WebviewWindow,
-    kind: super::Kind,
-    pdf_copy: bool,
+    name: &'static str,
 ) -> Option<std::path::PathBuf> {
     if window
         .state::<ExportSelection>()
@@ -100,13 +99,6 @@ pub fn take_export_selection(
         && std::env::var_os("AZEO_SMOKE_INTERACTIVE").is_none()
     {
         let folder = std::env::var_os("AZEO_SMOKE_FOLDER").expect("test folder");
-        let name = if pdf_copy {
-            "Calibration-edited.pdf"
-        } else if kind == super::Kind::Pdf {
-            "Calibration.zip"
-        } else {
-            "Review-copy.md"
-        };
         return Some(std::path::PathBuf::from(folder).join(name));
     }
     None

@@ -9,7 +9,7 @@ from .equation_export import MAX_CROP_PIXELS, MAX_EQUATIONS, crop_rect
 from .equations import Equation, Fraction
 
 
-def _office_math(paragraph, equation: Equation) -> None:
+def append_office_math(paragraph, equation: Equation) -> None:
     from docx.oxml import OxmlElement
     def element(name, parent):
         item = OxmlElement("m:"+name)
@@ -68,7 +68,7 @@ def formula_document(data: bytes, document: NativeDocument, render: Callable[[by
                     pic = word.add_picture(stream,width=Inches(width))
                     pic._inline.docPr.set("descr",f"Source equation {index} on PDF page {page.number}")
                 if equation.items:
-                    _office_math(word.add_paragraph(),equation)
+                    append_office_math(word.add_paragraph(),equation)
                 word.add_paragraph(equation.review)
     out = BytesIO()
     word.save(out)

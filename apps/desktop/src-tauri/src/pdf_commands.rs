@@ -1,5 +1,5 @@
 use crate::{
-    documents::{display_name, Kind, OutputState, Sessions},
+    documents::{display_name, OutputState, Sessions},
     jobs::Jobs,
     pdf_history::{Edit, PdfState},
     select_output, session,
@@ -79,7 +79,7 @@ pub async fn save_pdf_copy(
         .set_directory(doc.origin.parent().ok_or("Missing source folder.")?)
         .set_file_name(format!("{stem}-edited.pdf"))
         .add_filter("PDF", &["pdf"]);
-    let Some(path) = select_output(picker, &window, Kind::Pdf, true).await else {
+    let Some(path) = select_output(picker, &window, "Calibration-edited.pdf").await else {
         return Ok(None);
     };
     if !path

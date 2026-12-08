@@ -24,7 +24,7 @@ pub const ACTIONS: &[Action] = &[
     },
     Action {
         id: "export",
-        label: "Export Markdown package…",
+        label: "Export document…",
         shortcut: "CmdOrCtrl+Shift+E",
     },
     Action {

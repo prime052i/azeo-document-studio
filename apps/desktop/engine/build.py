@@ -46,7 +46,7 @@ def main() -> None:
             sys.executable, "-m", "PyInstaller", "--noconfirm", "--onefile", "--name", "azeo-engine",
             "--specpath", tmp, "--distpath", tmp, "--workpath", str(Path(tmp) / "work"),
             "--paths", str(ROOT.parents[1] / "src"),
-            "--collect-data", "pdfminer", "--collect-all", "pypdfium2_raw",
+            "--collect-data", "docx", "--collect-data", "pdfminer", "--collect-all", "pypdfium2_raw",
             "--copy-metadata", "pdfplumber", "--copy-metadata", "pypdfium2",
             "--copy-metadata", "pdfminer.six", *modules, str(ROOT / "engine" / "worker.py"),
         ], check=True, cwd=tmp)

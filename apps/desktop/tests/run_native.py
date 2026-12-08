@@ -67,6 +67,12 @@ def main() -> None:
             writer.append_pages_from_reader(PdfReader(BytesIO(drawing.getvalue())))
             writer.add_attachment("metadata.txt", b"reference")
             writer.write(pdf)
+        word_profile = next((p for p in ("semantic","fixed") if "--word-"+p in sys.argv[2:]), None)
+        if word_profile:
+            sys.path.insert(0, str(REPO / "tests"))
+            from word_samples import word_pages
+            pdf = work / f"Word {word_profile}.pdf"
+            pdf.write_bytes(word_pages())
         equation_run = "--equations" in sys.argv[2:]
         if equation_run:
             sys.path.insert(0, str(REPO / "tests"))
@@ -127,6 +133,18 @@ def main() -> None:
         if capture:
             shutil.copyfile(work / "editor.png", capture)
         if benchmark:
+            return
+        if word_profile:
+            from docx import Document
+            with ZipFile(work / "Calibration.docx") as package:
+                from hashlib import sha256
+                assert sha256(pdf_source).hexdigest().encode() in package.read("customXml/azeo-source-map.xml")
+            assert pdf.read_bytes() == pdf_source
+            word = Document(work / "Calibration.docx")
+            if word_profile == "fixed":
+                assert [(s.page_width.pt,s.page_height.pt) for s in word.sections] == [(420,500),(420,400),(200,320)]
+            else:
+                assert word.tables[0].cell(2,1).text=="-1.20E-03"
             return
         if equation_run:
             with ZipFile(work / "Calibration.zip") as package:

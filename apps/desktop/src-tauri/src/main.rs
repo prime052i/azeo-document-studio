@@ -12,7 +12,7 @@ mod worker;
 #[cfg(target_os = "macos")]
 mod worker_limits;
 
-use documents::{Document, Documents, Kind, Opened, Sessions};
+use documents::{Document, Documents, ExportProfile, Kind, Opened, Sessions};
 use jobs::{Job, Jobs};
 use rfd::{AsyncFileDialog, AsyncMessageDialog, MessageButtons, MessageDialogResult};
 use std::{
@@ -152,11 +152,10 @@ async fn markdown_image(
 async fn select_output(
     panel: AsyncFileDialog,
     _window: &WebviewWindow,
-    _kind: Kind,
-    _pdf_copy: bool,
+    _suggested: &'static str,
 ) -> Option<PathBuf> {
     #[cfg(feature = "native-smoke")]
-    if let Some(path) = smoke::take_export_selection(_window, _kind, _pdf_copy) {
+    if let Some(path) = smoke::take_export_selection(_window, _suggested) {
         return Some(path);
     }
     panel.save_file().await.map(|file| file.path().to_owned())
@@ -169,12 +168,16 @@ async fn save_document(
     id: String,
     text: Option<String>,
     layout: Option<bool>,
-    jobs: State<'_, Jobs>,
+    profile: Option<ExportProfile>,
     on_job: Option<JavaScriptChannelId>,
 ) -> Result<Option<String>, String> {
     let doc = session(&sessions, &id)?;
     let layout = layout.unwrap_or(false);
-    if layout && (doc.kind != Kind::Pdf || !doc.layout) {
+    let profile = profile.unwrap_or_default();
+    if profile != ExportProfile::Markdown && !doc.export_profiles.contains(&profile) {
+        return Err("This export profile is unavailable for the open document.".into());
+    }
+    if layout && (doc.kind != Kind::Pdf || !doc.layout || profile != ExportProfile::Markdown) {
         return Err("Docling layout export is unavailable for this document.".into());
     }
     let stem = Path::new(&doc.name)
@@ -184,14 +187,15 @@ async fn save_document(
     let panel = AsyncFileDialog::new()
         .set_parent(&window)
         .set_directory(doc.origin.parent().ok_or("Missing source folder.")?);
+    let (label, extension) = profile.format();
     let panel = match doc.kind {
         Kind::Pdf if text.is_none() => panel
-            .set_title("Export Markdown package")
-            .add_filter("Markdown package", &["zip"])
+            .set_title(format!("Export {label}"))
+            .add_filter(label, &[extension])
             .set_file_name(if layout {
                 format!("{stem}-layout.zip")
             } else {
-                format!("{stem}.zip")
+                format!("{stem}.{extension}")
             }),
         Kind::Markdown
             if text
@@ -205,13 +209,23 @@ async fn save_document(
         }
         _ => return Err("Invalid output or Markdown exceeds 2 MiB.".into()),
     };
-    let Some(path) = select_output(panel, &window, doc.kind, false).await else {
+    let Some(path) = select_output(
+        panel,
+        &window,
+        match (doc.kind, profile) {
+            (Kind::Markdown, _) => "Review-copy.md",
+            (_, ExportProfile::Markdown) => "Calibration.zip",
+            _ => "Calibration.docx",
+        },
+    )
+    .await
+    else {
         return Ok(None);
     };
     let valid = match doc.kind {
         Kind::Pdf => path
             .extension()
-            .is_some_and(|ext| ext.eq_ignore_ascii_case("zip")),
+            .is_some_and(|ext| ext.eq_ignore_ascii_case(extension)),
         Kind::Markdown => documents::markdown_path(&path),
     };
     if !valid {
@@ -220,12 +234,12 @@ async fn save_document(
     let confirmed = documents::OutputState::inspect(&path)?;
     let name = documents::display_name(&path)?;
     let app = window.app_handle().clone();
-    let mut job = jobs.submit_window(&window, on_job)?;
+    let mut job = window.state::<Jobs>().submit_window(&window, on_job)?;
     tauri::async_runtime::spawn_blocking(move || {
         job.start()?;
         let bytes = match text {
             Some(value) => value.into_bytes(),
-            None => doc.export(&job, layout)?,
+            None => doc.export(&job, profile, layout)?,
         };
         let store = app.state::<Sessions>();
         let mut docs = store.lock().map_err(|_| "Session unavailable.")?;

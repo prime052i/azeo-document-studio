@@ -35,7 +35,7 @@ Status: B = baseline implemented, partial or limited as described; P = planned; 
 | MD-05 | Visual table and asset editor | B | Edit table cell text, PNG paths and alternative text. Grid restructuring and asset imports pending. |
 | MD-06 | Git diff, versions, project library | P | conflict detection and history |
 | CV-01 | PDF → Markdown | B | ZIP with native line/table bounds, Markdown ranges, hashed page PNGs and source PDF. macOS ARM64 core/API and Chrome export verified ([evidence](evidence/milestone-0.2.md)) |
-| CV-02 | PDF → Word | B | text lines/tables or page images, not faithful layout |
+| CV-02 | PDF → Word | B | Semantic headings, paragraphs, merged tables, source images and Office Math. Fixed-layout sections preserve source dimensions. Custom paper sizes can round in external renderers. [Evidence](evidence/milestone-0.13.md) |
 | CV-03 | PDF → Excel | B | Baseline page sheets and a structured workbook with physical merges, continuation and source mapping. Values preserve their display strings. [Evidence](evidence/milestone-0.11.md) |
 | CV-04 | PDF → PowerPoint | B | page images + optional native text notes, not editable slides |
 | CV-05 | PDF → HTML/EPUB/JSON/CSV | P | JSON included in MD package only |

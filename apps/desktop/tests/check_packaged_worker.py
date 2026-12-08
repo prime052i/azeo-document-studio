@@ -7,7 +7,7 @@ import tempfile
 from zipfile import ZipFile
 
 
-def check(executable: Path, layout: bool = False, ocr: bool = False, tables: bool = False, equations: bool = False) -> None:
+def check(executable: Path, layout: bool = False, ocr: bool = False, tables: bool = False, equations: bool = False, word: bool = False) -> None:
     fixture = Path(__file__).resolve().parents[3] / "tests/fixtures/native-map-0.1.zip"
     with ZipFile(fixture) as old, tempfile.TemporaryDirectory() as tmp:
         pdf = Path(tmp) / "fixture.pdf"
@@ -46,6 +46,17 @@ def check(executable: Path, layout: bool = False, ocr: bool = False, tables: boo
         reader = PdfReader(result)
         assert len(reader.pages) == 2 and "Café" in reader.pages[0].extract_text()
         assert pdf.read_bytes() == old.read("source.pdf")
+        if word:
+            from docx import Document
+            for profile in ("word-fixed","word-semantic"):
+                subprocess.run([str(executable),"1",profile,str(pdf),str(result),"0"],check=True,timeout=120,cwd=tmp)
+                doc = Document(result)
+                if profile=="word-fixed":
+                    assert len(doc.sections)==3
+                else:
+                    assert doc.tables[0].cell(0,1).text=="-0.82"
+                with ZipFile(result) as word_file:
+                    assert word_file.read("customXml/azeo-source-map.xml")
         if equations:
             sys.path.insert(0, str(fixture.parents[1]))
             from equation_samples import equation_pages
@@ -74,4 +85,4 @@ def check(executable: Path, layout: bool = False, ocr: bool = False, tables: boo
 
 
 if __name__ == "__main__":
-    check(Path(sys.argv[1]).resolve(), "--layout" in sys.argv[2:], "--ocr" in sys.argv[2:], "--tables" in sys.argv[2:], "--equations" in sys.argv[2:])
+    check(Path(sys.argv[1]).resolve(), "--layout" in sys.argv[2:], "--ocr" in sys.argv[2:], "--tables" in sys.argv[2:], "--equations" in sys.argv[2:], "--word" in sys.argv[2:])

@@ -5,7 +5,8 @@ import type { MarkdownHistory } from "./markdownModel";
 
 export type ActionId = "open" | "save" | "export" | "close" | "previousTab" | "nextTab";
 export type Action = { id: ActionId; label: string; shortcut: string };
-export type Opened = { id: string; name: string; kind: "pdf" | "markdown"; pages: number; layout: boolean; ocr_languages: string[]; text: string | null };
+export type ExportProfile = "markdown" | "word-fixed" | "word-semantic";
+export type Opened = { id: string; name: string; kind: "pdf" | "markdown"; pages: number; layout: boolean; ocr_languages: string[]; export_profiles: ExportProfile[]; text: string | null };
 export type Tab = Opened & PdfState & { editingPdf:boolean; draft: string; page: number; zoom: string; editorMode: "source" | "split" | "visual"; history: MarkdownHistory; assetRevision: number };
 
 export type JobNotice = (id: number | null) => void;
@@ -31,7 +32,7 @@ export const desktop = {
   pdfHistory: (id:string, revision:number, redo:boolean) => invoke<PdfState>("pdf_history",{id,revision,redo}),
   savePdfCopy: (id:string, revision:number) => invoke<{name:string;state:PdfState} | null>("save_pdf_copy",{id,revision}),
   image: (id: string, relative: string) => invoke<ArrayBuffer>("markdown_image", { id, relative }),
-  save: (id: string, text: string | null, notice: JobNotice, layout = false) => documentJob<string | null>("save_document", { id, text, layout }, notice),
+  save: (id: string, text: string | null, notice: JobNotice, layout = false, profile: ExportProfile = "markdown") => documentJob<string | null>("save_document", { id, text, layout, profile }, notice),
   cancel: (id: number) => invoke<boolean>("cancel_job", { id }),
   close: (id: string) => invoke<void>("close_document", { id }),
   discard: () => invoke<boolean>("confirm_discard"),

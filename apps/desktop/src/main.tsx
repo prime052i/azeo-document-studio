@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { listen } from "@tauri-apps/api/event";
-import { available, desktop, dirty, type Action, type ActionId, type Opened, type Tab } from "./workspace";
+import { available, desktop, dirty, type Action, type ActionId, type ExportProfile, type Opened, type Tab } from "./workspace";
 import type { PdfOperation } from "./pdfEdits";
 import { MarkdownHistory } from "./markdownModel";
 import { MarkdownEditor } from "./MarkdownEditor";
@@ -12,6 +12,7 @@ import "./style.css";
 function Workspace() {
   const [tabs, setTabs] = useState<Tab[]>([]);
   const [activeId, activate] = useState("");
+  const [pdfExport,setPdfExport] = useState<ExportProfile>("markdown");
   const [layoutExport, setLayoutExport] = useState(false);
   const [actions, setActions] = useState<Action[]>([]);
   const [jobId, setJobId] = useState<number | null>(null);
@@ -129,7 +130,9 @@ function Workspace() {
         setStatus("Closed " + target.name);
       } else if (target && (id === "save" || id === "export")) {
         setStatus(id === "save" ? "Saving Markdown…" : "Exporting Markdown package…");
-        const saved = await desktop.save(target.id, target.kind === "markdown" ? target.draft : null, setJobId, target.kind === "pdf" && target.layout && layoutExport);
+        const profile = target.kind === "pdf" && target.export_profiles.includes(pdfExport) ? pdfExport : "markdown";
+        if (profile !== "markdown") setStatus("Exporting Word document…");
+        const saved = await desktop.save(target.id, target.kind === "markdown" ? target.draft : null, setJobId, target.kind === "pdf" && target.layout && layoutExport && profile === "markdown", profile);
         if (!saved) { setStatus("Save cancelled"); return; }
         if (target.kind === "markdown") change(target.id, { name: saved, text: target.draft, assetRevision:target.assetRevision+1 });
         setStatus("Saved " + saved);
@@ -167,7 +170,13 @@ function Workspace() {
       <div className="brand"><span className="brand-mark" aria-hidden="true">A</span><span>Azeo <strong>Document Studio</strong></span></div>
       {active && <div className="tools">{openButton}
         {active.pdfDirty && !active.editingPdf && <button disabled={busy} onClick={() => dispatch.current("save")}>Save edited PDF as…</button>}
-        {active.kind === "pdf" && active.layout && <label><input type="checkbox" disabled={busy}
+        {active.kind === "pdf" && active.export_profiles.length>0 && <label>Export format <select disabled={busy}
+          value={active.export_profiles.includes(pdfExport) ? pdfExport : "markdown"} onChange={e => setPdfExport(e.target.value as typeof pdfExport)}>
+          <option value="markdown">Markdown package</option>
+          {active.export_profiles.includes("word-semantic") && <option value="word-semantic">Editable Word</option>}
+          {active.export_profiles.includes("word-fixed") && <option value="word-fixed">Fixed-layout Word</option>}
+        </select></label>}
+        {active.kind === "pdf" && (!active.export_profiles.includes(pdfExport) || pdfExport === "markdown") && active.layout && <label><input type="checkbox" disabled={busy}
           checked={layoutExport} onChange={e => setLayoutExport(e.target.checked)}/> Include reading order</label>}
         <button disabled={busy} onClick={() => dispatch.current(active.kind === "pdf" ? "export" : "save")}>
           {name(active.kind === "pdf" ? "export" : "save")}</button>

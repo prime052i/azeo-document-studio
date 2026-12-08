@@ -24,6 +24,24 @@ pub enum Kind {
     Markdown,
 }
 
+#[derive(Clone, Copy, Default, PartialEq, Deserialize, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum ExportProfile {
+    #[default]
+    Markdown,
+    WordSemantic,
+    WordFixed,
+}
+
+impl ExportProfile {
+    pub fn format(self) -> (&'static str, &'static str) {
+        match self {
+            Self::Markdown => ("Markdown package", "zip"),
+            Self::WordSemantic | Self::WordFixed => ("Word document", "docx"),
+        }
+    }
+}
+
 #[derive(Serialize)]
 pub struct Opened {
     pub id: String,
@@ -32,6 +50,7 @@ pub struct Opened {
     pub pages: usize,
     pub layout: bool,
     pub ocr_languages: Vec<String>,
+    pub export_profiles: Vec<ExportProfile>,
     pub text: Option<String>,
 }
 
@@ -42,6 +61,7 @@ pub struct Document {
     pub pages: usize,
     pub layout: bool,
     pub ocr_languages: Vec<String>,
+    pub export_profiles: Vec<ExportProfile>,
     pub origin: PathBuf,
     protected_inputs: Arc<BTreeSet<PathBuf>>,
     pub revision: u64,
@@ -93,6 +113,7 @@ impl Documents {
             pages: document.pages,
             layout: document.layout,
             ocr_languages: document.ocr_languages.clone(),
+            export_profiles: document.export_profiles.clone(),
             text,
         };
         self.entries.insert(id, Arc::new(document));
@@ -228,6 +249,7 @@ pub fn snapshot(path: &Path, job: &Job) -> Result<(Document, Option<String>), St
         pages: 0,
         layout: false,
         ocr_languages: Vec::new(),
+        export_profiles: Vec::new(),
         revision: 0,
         bytes: info.len(),
     };
@@ -260,8 +282,10 @@ pub fn snapshot(path: &Path, job: &Job) -> Result<(Document, Option<String>), St
             layout: bool,
             #[serde(default)]
             ocr_languages: Vec<String>,
+            #[serde(default)]
+            export_profiles: Vec<ExportProfile>,
         }
-        let bytes = doc.engine("inspect-info", 0, 128, job)?;
+        let bytes = doc.engine("inspect-info", 0, 512, job)?;
         let info: Info =
             serde_json::from_slice(&bytes).map_err(|_| "Invalid PDF adapter capabilities.")?;
         if !(1..=100).contains(&info.pages) {
@@ -270,6 +294,7 @@ pub fn snapshot(path: &Path, job: &Job) -> Result<(Document, Option<String>), St
         doc.pages = info.pages;
         doc.layout = info.layout;
         doc.ocr_languages = info.ocr_languages;
+        doc.export_profiles = info.export_profiles;
         None
     };
     Ok((doc, text))
@@ -398,16 +423,22 @@ impl Document {
         }
         self.viewer.read(self.folder.path(), index, query)
     }
-    pub fn export(&self, job: &Job, layout: bool) -> Result<Vec<u8>, String> {
+    pub fn export(
+        &self,
+        job: &Job,
+        profile: ExportProfile,
+        layout: bool,
+    ) -> Result<Vec<u8>, String> {
         if layout && !self.layout {
             return Err("The installed PDF adapter does not include the Docling profile.".into());
         }
-        self.engine(
-            if layout { "export-layout" } else { "export" },
-            0,
-            130 * 1024 * 1024,
-            job,
-        )
+        let operation = match profile {
+            ExportProfile::Markdown if layout => "export-layout",
+            ExportProfile::Markdown => "export",
+            ExportProfile::WordFixed => "word-fixed",
+            ExportProfile::WordSemantic => "word-semantic",
+        };
+        self.engine(operation, 0, 130 * 1024 * 1024, job)
     }
 }
 
@@ -468,6 +499,7 @@ mod tests {
             pages: 1,
             layout: false,
             ocr_languages: Vec::new(),
+            export_profiles: Vec::new(),
             origin: original.canonicalize().unwrap(),
             protected_inputs: Arc::new(BTreeSet::from([secondary.canonicalize().unwrap()])),
             folder: Arc::new(folder),
