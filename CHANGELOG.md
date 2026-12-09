@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Reorganized the Mac menus around File, Edit, View, Format, Go, Tools and Arrange. Page navigation, nested Word export and annotation commands were exercised through AppKit. [Reference images and command inventory](docs/evidence/nitro-mac-26.4/README.md)
+- Reorganized the Mac menus around File, Edit, View, Format, Go, Tools and Arrange. Page navigation, nested Word export and annotation commands were exercised through AppKit. [Live Nitro menus, actions and Azeo comparison](docs/evidence/nitro-mac-26.4/README.md)
 
 - Removed the duplicate Home–Help row on macOS. Document commands are in the system menu bar, and the View menu can show the optional toolbar. [Mac screenshot and checks](docs/evidence/mac-native-menu-bar.md)
 

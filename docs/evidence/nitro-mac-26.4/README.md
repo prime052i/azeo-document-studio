@@ -6,7 +6,9 @@ Azeo previously placed navigation in View and exposed separate Convert, Review, 
 
 ## Reference coverage
 
-The [command inventory](inventory.md) lists 281 menu entries, including submenu headings and alternate commands, from the English base menu shipped with Nitro. The live menu-bar capture confirms the ten application menu titles and their order. Individual Nitro drop-down and action-result screenshots remain pending. Screen capture succeeded, but this session's macOS Accessibility check returned `kAXErrorAPIDisabled`. The System Events permission prompt identifies Visual Studio Code as its requester.
+The [live menu gallery](live-menus.md) covers all ten top-level application menus and the 30 submenus exposed with the sample PDF open. Each screenshot is paired with the enabled and dimmed command names. Private account, device and document rows are masked. The [installed command inventory](inventory.md) also covers menu variants from the bundled English definition.
+
+The [action gallery](actions.md) records 44 native menu selections on a disposable copy, including page navigation, the Go to Page dialog, search, zoom, sidebar panels, tool selection, grid and split view. Tool captures show the state immediately after selection. Actions that send documents, change accounts or run external services were left at their menu entries.
 
 ## Azeo command paths
 
