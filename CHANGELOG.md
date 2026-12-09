@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The Mac window title shows the active filename and unsaved edits. Document tabs appear when a second document opens, leaving more room for a single PDF or Markdown file. [Mac checks](docs/evidence/mac-document-title.md)
+
 - Added an in-window PDF toolbar on macOS with direct page navigation, markup, forms and review. Narrow windows put additional commands under More. [Toolbar comparison](docs/evidence/nitro-mac-26.4/toolbar/README.md)
 
 - Reorganized the Mac menus around File, Edit, View, Format, Go, Tools and Arrange. Page navigation, nested Word export and annotation commands were exercised through AppKit. [Live Nitro menus, actions and Azeo comparison](docs/evidence/nitro-mac-26.4/README.md)

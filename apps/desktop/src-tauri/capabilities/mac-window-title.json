@@ -1,0 +1,7 @@
+{
+  "identifier": "mac-window-title",
+  "description": "Show the active document name in the main Mac window title.",
+  "platforms": ["macOS"],
+  "windows": ["main"],
+  "permissions": ["core:window:allow-set-title"]
+}

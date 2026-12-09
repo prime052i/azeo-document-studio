@@ -165,12 +165,17 @@
         await invoke("smoke_select_export"); command("word-semantic").click();
       }
       await until(() => $("footer [role=status]").textContent === "Saved Calibration.docx", "direct Word export");
+      const heightWithTabs = $(".paper-area").getBoundingClientRect().height;
       md.click(); await choose("View", "split"); await until(() => $(".preview-pane") && $("#source"), "Markdown split");
       await choose("Help", "guide"); await until(() => $("#guide-title"), "offline guide");
       if (mac) {
         $(".workspace-guide button").click();
         await choose("File","close");
-        await until(() => document.querySelectorAll("[role=tab]").length === 1, "close Markdown tab");
+        await until(() => !$(".tab-bar") && $(".mac-pdf-bar") && $(".paper")?.alt.startsWith("Menu sample.pdf"), "single PDF keeps its toolbar and releases the tab row");
+        expect(!document.querySelector("main > header") && document.activeElement === $(".paper-area"), "remaining PDF receives focus");
+        const singleHeight = $(".paper-area").getBoundingClientRect().height;
+        expect($("#document-panel").getAttribute("aria-label") === "Menu sample.pdf", "single document has an accessible name");
+        expect(singleHeight > heightWithTabs, "closing the second tab gives the PDF more vertical space");
         await choose("File","close");
         await until(() => $(".empty #open-document:not(:disabled)"), "return to welcome screen");
         expect(!$(".ribbon-tabs") && !$(".tools"), "welcome screen uses only the native menus");
@@ -633,7 +638,7 @@
       }
       $(".close-tab").click();
       await until(() => invoke("smoke_dismiss_sheet", {discard:true}), "discard sheet");
-      await until(() => document.querySelectorAll("[role=tab]").length === 1, "discard closes only target");
+      await until(() => !$(".tab-bar") && $(".paper")?.alt.startsWith("Calibration.pdf") && $("#document-panel")?.getAttribute("aria-label") === "Calibration.pdf", "discard closes only target and keeps the remaining PDF");
     }
     await invoke("smoke_result", {passed:true, detail:"document tabs, thumbnails, outline, two search results, glyph highlights, text selection, detail tile, Markdown split and visual editing, math, table, image, undo/redo, Save As, keyboard navigation, draft retention, responsive layout, devicePixelRatio=" + devicePixelRatio});
   } catch (error) { await invoke("smoke_result", {passed:false, detail:String(error)}); }

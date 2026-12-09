@@ -8,8 +8,8 @@ fn main() {
         println!("cargo:rustc-link-lib=framework=PDFKit");
         println!("cargo:rustc-link-lib=framework=AppKit");
     }
-    // Match the workspace capability explicitly on volumes with AppleDouble sidecars.
+    // Load named capabilities and exclude AppleDouble sidecars on external volumes.
     let attributes =
-        tauri_build::Attributes::new().capabilities_path_pattern("capabilities/main.json");
+        tauri_build::Attributes::new().capabilities_path_pattern("capabilities/[a-z]*.json");
     tauri_build::try_build(attributes).expect("generate desktop context");
 }

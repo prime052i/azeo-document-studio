@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import { listen } from "@tauri-apps/api/event";
 import { available, desktop, dirty, editTools, type ViewerCommand, type Action, type ActionId, type ExportProfile, type Opened, type Tab } from "./workspace";
 import type { PdfOperation } from "./pdfEdits";
@@ -44,6 +45,11 @@ function Workspace() {
   const drag = useRef("");
   const active = tabs.find(tab => tab.id === activeId);
   const macMenus = actions.some(action => action.id === "documentTools");
+  const showHeader = actions.length > 0 && (!macMenus || tabs.length > 1);
+  const windowTitle = active ? active.name + (dirty(active) ? " — Edited" : "") : "Azeo Document Studio";
+  useEffect(() => {
+    if (macMenus) getCurrentWindow().setTitle(windowTitle).catch(failure => setError(String(failure)));
+  }, [macMenus, windowTitle]);
   const enabled = available(tabs, active, busy || modalOpen);
   useEffect(() => {
     const observer = new MutationObserver(() => setModalOpen(Boolean(document.querySelector("dialog[open]"))));
@@ -216,7 +222,7 @@ function Workspace() {
         setTabs(remaining);
         if (target.id === activeId) {
           const next = remaining[Math.min(tabs.indexOf(target), remaining.length - 1)];
-          if (next) focusTab(next.id);
+          if (next) focusTab(next.id, macMenus && remaining.length === 1 ? "document" : "tab");
           else { activate(""); requestAnimationFrame(() => document.getElementById("open-document")?.focus()); }
         }
         setStatus("Closed " + target.name);
@@ -299,8 +305,8 @@ function Workspace() {
       event.preventDefault(); dispatch.current("focusView");
     }
   }}>
-    <header>
-      <div className="brand"><span className="brand-mark" aria-hidden="true"><i/></span><span>Azeo <strong>Document Studio</strong></span></div>
+    {showHeader && <header className={macMenus ? "document-tabs" : undefined}>
+      {!macMenus && <div className="brand"><span className="brand-mark" aria-hidden="true"><i/></span><span>Azeo <strong>Document Studio</strong></span></div>}
       {active && <div className="tab-bar">
         <div role="tablist" aria-label="Documents">{tabs.map((tab, i) =>
           <button role="tab" key={tab.id} id={"tab-" + tab.id} aria-selected={tab.id === activeId}
@@ -326,14 +332,15 @@ function Workspace() {
       </div>}
       {active && <button className="focus-toggle" aria-pressed={active.focusView} disabled={busy}
         onClick={() => dispatch.current("focusView")}><ToolIcon name="focus"/>{active.focusView ? "Exit Focus view" : "Focus view"}</button>}
-    </header>
+    </header>}
     <div hidden={active?.focusView}>
     {actions.length > 0 && (macMenus
       ? showDocumentTools && documentTools
       : <CommandRibbon actions={actions} enabled={enabled} run={id => dispatch.current(id)}>{documentTools}</CommandRibbon>)}
     </div>
     {active ? <>
-      <section role="tabpanel" id="document-panel" aria-labelledby={"tab-" + active.id}>
+      <section id="document-panel" role={showHeader ? "tabpanel" : "region"}
+        aria-labelledby={showHeader ? "tab-" + active.id : undefined} aria-label={showHeader ? undefined : active.name}>
         {active.kind === "pdf" ? <PdfView macTools={macMenus ? {actions, enabled, run:id => dispatch.current(id)} : undefined} pageMenu={(event,page) => contextMenu(event,active,page)} ref={viewerCommand} key={active.id + "/" + active.revision} tab={active} others={tabs.filter(t => t.kind === "pdf" && !t.viewer_only && t.id !== active.id)}
           busy={busy} perform={op => { void pdfOperation(active,op); }} data={viewerData} change={patch => change(active.id, patch)} /> :
           <MarkdownEditor key={active.id} tab={active} busy={busy} change={patch => change(active.id, patch)}/>}
@@ -363,7 +370,8 @@ function Workspace() {
       close={() => setContext(null)} run={id => dispatch.current(id)}/>}
     {guideOpen && <WorkspaceGuide mac={macMenus} close={() => setGuideOpen(false)}/>}
     {printOpen && active && <PrintPanel busy={busy} onClose={() => setPrintOpen(false)} onPrepare={preparePrint} />}
-    <footer><span role="status">{status}</span>{jobId !== null && <button onClick={() => void cancelJob(jobId)}>Cancel operation</button>}{active && <span>{dirty(active) ? "Unsaved changes" : active.viewer_only ? "Large PDF · reading mode" : active.kind === "pdf" ? "PDF document" : "Markdown document"}</span>}</footer>
+    <footer><span role="status">{status}</span>{macMenus && !showHeader && active?.focusView &&
+      <button disabled={busy} onClick={() => dispatch.current("focusView")}>Exit Focus view</button>}{jobId !== null && <button onClick={() => void cancelJob(jobId)}>Cancel operation</button>}{active && <span>{dirty(active) ? "Unsaved changes" : active.viewer_only ? "Large PDF · reading mode" : active.kind === "pdf" ? "PDF document" : "Markdown document"}</span>}</footer>
   </main>;
 }
 

@@ -123,7 +123,7 @@ export function ViewerSurface({ data, id, page, name, zoom, navigate, hit, regio
   const useFixed = fixed && layer?.value && fitsDisplayLimit;
   const detail = useFixed && percent === 200;
   const scale = useFixed ? percent/100 : zoom === "width" ? space[0]/w : Math.min(space[0]/w,space[1]/h);
-  useEffect(() => { reportScale?.(layer?.value ? Math.round(scale*100) : 0); }, [scale, layer?.value, reportScale]);
+  useLayoutEffect(() => { reportScale?.(layer?.value ? Math.round(scale*100) : 0); }, [scale, layer?.value, reportScale]);
   const width = Math.max(1, Math.round(w*scale)), height = Math.max(1, Math.round(h*scale));
   const cols = Math.ceil(width/tileSize), rows = Math.ceil(height/tileSize);
   useLayoutEffect(() => {

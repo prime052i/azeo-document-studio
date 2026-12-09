@@ -38,7 +38,7 @@ header{display:flex;align-items:center;min-height:49px;padding:0 12px 0 18px;bac
 .reading-order{font-size:12px;display:flex;gap:4px;align-items:center;min-height:32px}
 .tools:has(.reading-mode) button{flex-direction:row;gap:7px;min-height:32px}
 .reading-mode{align-self:center;color:var(--muted);padding:0 16px}
-[role=tabpanel]{flex:1;min-height:0}
+#document-panel{flex:1;min-height:0}
 .pdf-view,.viewer,.editor{display:flex;flex-direction:column;min-height:0;min-width:0}
 .pdf-view,.editor{height:100%}.viewer{flex:1}
 .pdf-body{position:relative;display:flex;flex:1;min-height:0}
@@ -158,7 +158,8 @@ main.focus-view>header{min-height:38px;gap:8px;padding-inline:8px}
 /* Mac PDF tools occupy the viewer navigation row. */
 .page-navigation{display:flex;align-items:center;gap:3px}
 .mac-pdf-bar{flex:none;flex-wrap:nowrap;align-items:center;gap:4px;min-width:0;padding:3px 10px 4px;background:var(--chrome);color:#f4f4f5;border-bottom:1px solid #17181b;color-scheme:dark;overflow-x:auto}
-main:has(.mac-pdf-bar)>header{min-height:40px;border-bottom:1px solid #414247}
+header.document-tabs{min-height:38px;padding-inline:8px;border-bottom:1px solid #414247}
+.document-tabs .tab-bar{border:0;padding:0}
 .mac-pdf-bar .mac-tool,.mac-pdf-bar .mac-field{position:relative;flex:none;display:flex;flex-direction:column;align-items:center;gap:2px;margin:0;padding:0 4px;border:0;background:transparent;color:inherit;font-size:11px;font-weight:500;line-height:14px;white-space:nowrap}
 .mac-pdf-bar .mac-tool .tool-icon{box-sizing:content-box;width:17px;height:17px;padding:4px 10px;border-radius:13px;background:#414247}
 .mac-pdf-bar .mac-popup .tool-icon{padding-right:19px}
