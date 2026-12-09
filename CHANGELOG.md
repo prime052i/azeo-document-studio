@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Removed the duplicate Home–Help row on macOS. Document commands are in the system menu bar, and the View menu can show the optional toolbar. [Mac screenshot and checks](docs/evidence/mac-native-menu-bar.md)
+
 - The command ribbon starts collapsed. Opening a document puts keyboard focus on the page or editor. Focus view expands the work area for the current tab. [Mac verification](docs/evidence/focus-view.md)
 
 - Added 49 desktop commands across ten menus, a matching in-window task ribbon, and context menus for document tabs and PDF thumbnails. [Mac menu verification](docs/evidence/desktop-task-menus.md)

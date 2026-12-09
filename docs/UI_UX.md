@@ -10,9 +10,9 @@ Top native menu File/Edit/View/Document/Convert/Tools/Window/Help; toolbar conte
 
 The native Mac workspace places the labeled file, review and export commands below the document tabs. **Sidebar** toggles thumbnails and outline. **Edit PDF** opens a scrollable inspector beside the page. Compact windows default to a collapsed sidebar. [Native window and test evidence](evidence/desktop-workspace-redesign.md)
 
-The desktop menu catalog supplies labels, group order and accelerators to the native menu bar and the in-window task ribbon. Commands follow the active tab, optional engine capabilities, document processing limits and modal state. Tabs and page thumbnails also offer keyboard-accessible context menus. [Mac menu verification](evidence/desktop-task-menus.md)
+The desktop menu catalog supplies labels, group order and accelerators to the system menu bar on macOS and the in-window task ribbon on Windows. On macOS, **View → Show or hide document tools** toggles the optional toolbar. [Mac welcome screen](evidence/mac-native-menu-bar.md) Commands follow the active tab, optional engine capabilities, document processing limits and modal state. Tabs and page thumbnails also offer keyboard-accessible context menus. [Mac menu verification](evidence/desktop-task-menus.md)
 
-The workspace starts with its command ribbon folded. Opening a document puts keyboard focus on the page or editor. Large PDFs start with thumbnails collapsed. Each open tab can use **Focus view** to keep the page or editor prominent. Returning to the regular layout restores the ribbon and side panels. [Native sizing and keyboard checks](evidence/focus-view.md)
+The document tools start collapsed. Opening a document puts keyboard focus on the page or editor. Large PDFs start with thumbnails collapsed. Each open tab can use **Focus view** to keep the page or editor prominent. Returning to the regular layout restores the document tools and side panels. [Native sizing and keyboard checks](evidence/focus-view.md)
 
 ## Screen contracts
 

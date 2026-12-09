@@ -11,11 +11,15 @@ pub struct Action {
     pub id: &'static str,
     pub label: &'static str,
     pub shortcut: Option<&'static str>,
+    #[serde(default, skip_serializing)]
+    macos_only: bool,
 }
 
 pub static ACTIONS: LazyLock<Vec<Action>> = LazyLock::new(|| {
-    serde_json::from_str(include_str!("../../shared/menu.json"))
-        .expect("valid bundled menu catalog")
+    let mut actions: Vec<Action> = serde_json::from_str(include_str!("../../shared/menu.json"))
+        .expect("valid bundled menu catalog");
+    actions.retain(|action| !action.macos_only || cfg!(target_os = "macos"));
+    actions
 });
 
 pub fn build(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {

@@ -13,7 +13,7 @@ export type ViewerCommand = "find" | "sidebar" | "thumbnails" | "outline" | "goT
 export type ActionId = EditTool | ExportProfile | ViewerCommand | "open" | "save" | "export" | "print" | "close"
   | "previousTab" | "nextTab" | "undoDocument" | "redoDocument" | "fit" | "width" | "actual"
   | "firstPage" | "previousPage" | "nextPage" | "lastPage" | "source" | "split" | "visual"
-  | "focusView" | "compare" | "sign" | "verify" | "redact" | "encrypt" | "guide";
+  | "documentTools" | "focusView" | "compare" | "sign" | "verify" | "redact" | "encrypt" | "guide";
 export type Action = { id: ActionId; group: string; label: string; shortcut: string | null };
 export type ExportProfile = "markdown" | "word-fixed" | "word-semantic" | "excel-us" | "excel-de" | "powerpoint" | "html" | "epub";
 export type Opened = { id: string; name: string; kind: "pdf" | "markdown"; pages: number; viewer_only: boolean; layout: boolean; signing: boolean; ocr_languages: string[]; export_profiles: ExportProfile[]; text: string | null };
@@ -87,7 +87,7 @@ export function available(tabs: Tab[], active: Tab | undefined, busy: boolean): 
   if (tabs.length < 8) ids.push("open");
   if (tabs.length > 1) ids.push("previousTab", "nextTab");
   if (!active) return ids;
-  ids.push("close", "focusView");
+  ids.push("close", "focusView", "documentTools");
   if (active.kind === "markdown") {
     ids.push("save", "export", "print", "source", "split", "visual", "html", "epub");
     if (active.history.canUndo) ids.push("undoDocument");

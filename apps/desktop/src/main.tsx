@@ -17,6 +17,7 @@ import { CommandRibbon, WorkspaceGuide } from "./CommandRibbon";
 import "./style.css";
 
 function Workspace() {
+  const [showDocumentTools, setShowDocumentTools] = useState(false);
   const [tabs, setTabs] = useState<Tab[]>([]);
   const [activeId, activate] = useState("");
   const [compareOpen, setCompareOpen] = useState(false);
@@ -149,6 +150,9 @@ function Workspace() {
       const tool = editTools.find(tool => tool === id);
       if (tool) { change(target.id, {focusView:false, editingPdf:true, editTool:tool}); return; }
       switch (id) {
+        case "documentTools":
+          if (target.focusView) change(target.id, {focusView:false});
+          setShowDocumentTools(shown => target.focusView || !shown); return;
         case "focusView":
           pendingFocus.current = {id:target.id, area:"document"};
           change(target.id, {focusView:!target.focusView}); return;
@@ -257,6 +261,37 @@ function Workspace() {
   const openButton = <button id="open-document" className="primary" disabled={!actions.length || !enabled.includes("open")}
     onClick={() => dispatch.current("open")}><ToolIcon name="folder"/>{name("open") || "Open document…"}</button>;
 
+  const documentTools = active && <div className="tools" role="group" aria-label="Document tools">
+      <div className="tool-group" role="group" aria-label="File">{openButton}
+        {!active.viewer_only && <button disabled={busy} onClick={() => dispatch.current("print")}><ToolIcon name="print"/>Print setup…</button>}
+      </div>
+        {active.viewer_only ? <span className="reading-mode" title="Editing and whole-document processing support up to 100 pages and 50 MiB.">Large PDF · reading mode</span> : <>
+        {active.kind === "pdf" && <div className="tool-group" role="group" aria-label="Review and protection"><button disabled={busy || !tabs.some(t=>t.kind==="pdf" && !t.viewer_only && t.id!==active.id)}
+          title="Compare with another open PDF" onClick={() => dispatch.current("compare")}><ToolIcon name="compare"/>Compare PDF…</button>
+        {active.signing && <button disabled={busy} onClick={() => dispatch.current("verify")}><ToolIcon name="certificate"/>Certificates…</button>}
+        <button disabled={busy} onClick={() => dispatch.current("redact")}><ToolIcon name="shield"/>PDF privacy…</button></div>}
+        <div className="tool-group output-tools" role="group" aria-label="Save and export">
+        {active.pdfDirty && !active.editingPdf && <button disabled={busy} onClick={() => dispatch.current("save")}><ToolIcon name="save"/>Save edited PDF as…</button>}
+        {active.kind === "pdf" && active.export_profiles.length>0 && <label>Export format <select disabled={busy}
+          value={active.export_profiles.includes(pdfExport) ? pdfExport : "markdown"} onChange={e => setPdfExport(e.target.value as typeof pdfExport)}>
+          <option value="markdown">Markdown package</option>
+          {active.export_profiles.includes("word-semantic") && <option value="word-semantic">Editable Word</option>}
+          {active.export_profiles.includes("powerpoint") && <option value="powerpoint">Editable PowerPoint</option>}
+          {active.export_profiles.includes("excel-us") && <option value="excel-us">Typed Excel · US locale</option>}
+          {active.export_profiles.includes("excel-de") && <option value="excel-de">Typed Excel · German locale</option>}
+          {active.export_profiles.includes("word-fixed") && <option value="word-fixed">Fixed-layout Word</option>}
+        </select></label>}
+        {active.kind === "pdf" && (!active.export_profiles.includes(pdfExport) || pdfExport === "markdown") && active.layout && <label className="reading-order"><input type="checkbox" disabled={busy}
+          checked={layoutExport} onChange={e => setLayoutExport(e.target.checked)}/> Include reading order</label>}
+        {active.kind === "markdown" && <><label>Publication format <select value={publication} disabled={busy}
+          onChange={event => setPublication(event.target.value as "html" | "epub")}><option value="html">HTML</option><option value="epub">EPUB</option></select></label>
+          <button disabled={busy} onClick={() => dispatch.current("export")}><ToolIcon name="export"/>Export Markdown…</button></>}
+        <button className="output-action" disabled={busy} onClick={() => dispatch.current(active.kind === "pdf" ? "export" : "save")}>
+          <ToolIcon name={active.kind === "pdf" ? "export" : "save"}/>{active.kind === "pdf" ? "Export…" : name("save")}</button>
+        </div>
+        </>}
+      </div>;
+
   return <main className={active?.focusView ? "focus-view" : undefined} onKeyDown={event => {
     if (event.key === "Escape" && active?.focusView && !event.defaultPrevented &&
         !context && !event.nativeEvent.isComposing && !document.querySelector("dialog[open]")) {
@@ -292,38 +327,9 @@ function Workspace() {
         onClick={() => dispatch.current("focusView")}><ToolIcon name="focus"/>{active.focusView ? "Exit Focus view" : "Focus view"}</button>}
     </header>
     <div hidden={active?.focusView}>
-    <CommandRibbon actions={actions} enabled={enabled} run={id => dispatch.current(id)}>
-    {active && <div className="tools" role="group" aria-label="Document tools">
-      <div className="tool-group" role="group" aria-label="File">{openButton}
-        {!active.viewer_only && <button disabled={busy} onClick={() => dispatch.current("print")}><ToolIcon name="print"/>Print setup…</button>}
-      </div>
-        {active.viewer_only ? <span className="reading-mode" title="Editing and whole-document processing support up to 100 pages and 50 MiB.">Large PDF · reading mode</span> : <>
-        {active.kind === "pdf" && <div className="tool-group" role="group" aria-label="Review and protection"><button disabled={busy || !tabs.some(t=>t.kind==="pdf" && !t.viewer_only && t.id!==active.id)}
-          title="Compare with another open PDF" onClick={() => dispatch.current("compare")}><ToolIcon name="compare"/>Compare PDF…</button>
-        {active.signing && <button disabled={busy} onClick={() => dispatch.current("verify")}><ToolIcon name="certificate"/>Certificates…</button>}
-        <button disabled={busy} onClick={() => dispatch.current("redact")}><ToolIcon name="shield"/>PDF privacy…</button></div>}
-        <div className="tool-group output-tools" role="group" aria-label="Save and export">
-        {active.pdfDirty && !active.editingPdf && <button disabled={busy} onClick={() => dispatch.current("save")}><ToolIcon name="save"/>Save edited PDF as…</button>}
-        {active.kind === "pdf" && active.export_profiles.length>0 && <label>Export format <select disabled={busy}
-          value={active.export_profiles.includes(pdfExport) ? pdfExport : "markdown"} onChange={e => setPdfExport(e.target.value as typeof pdfExport)}>
-          <option value="markdown">Markdown package</option>
-          {active.export_profiles.includes("word-semantic") && <option value="word-semantic">Editable Word</option>}
-          {active.export_profiles.includes("powerpoint") && <option value="powerpoint">Editable PowerPoint</option>}
-          {active.export_profiles.includes("excel-us") && <option value="excel-us">Typed Excel · US locale</option>}
-          {active.export_profiles.includes("excel-de") && <option value="excel-de">Typed Excel · German locale</option>}
-          {active.export_profiles.includes("word-fixed") && <option value="word-fixed">Fixed-layout Word</option>}
-        </select></label>}
-        {active.kind === "pdf" && (!active.export_profiles.includes(pdfExport) || pdfExport === "markdown") && active.layout && <label className="reading-order"><input type="checkbox" disabled={busy}
-          checked={layoutExport} onChange={e => setLayoutExport(e.target.checked)}/> Include reading order</label>}
-        {active.kind === "markdown" && <><label>Publication format <select value={publication} disabled={busy}
-          onChange={event => setPublication(event.target.value as "html" | "epub")}><option value="html">HTML</option><option value="epub">EPUB</option></select></label>
-          <button disabled={busy} onClick={() => dispatch.current("export")}><ToolIcon name="export"/>Export Markdown…</button></>}
-        <button className="output-action" disabled={busy} onClick={() => dispatch.current(active.kind === "pdf" ? "export" : "save")}>
-          <ToolIcon name={active.kind === "pdf" ? "export" : "save"}/>{active.kind === "pdf" ? "Export…" : name("save")}</button>
-        </div>
-        </>}
-      </div>}
-    </CommandRibbon>
+    {actions.length > 0 && (actions.some(action => action.id === "documentTools")
+      ? showDocumentTools && documentTools
+      : <CommandRibbon actions={actions} enabled={enabled} run={id => dispatch.current(id)}>{documentTools}</CommandRibbon>)}
     </div>
     {active ? <>
       <section role="tabpanel" id="document-panel" aria-labelledby={"tab-" + active.id}>

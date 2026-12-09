@@ -18,14 +18,23 @@
     const pdf = tabs.find(t => t.textContent.includes("PDF"));
     const md = tabs.find(t => t.textContent.includes("MD"));
     const nativeMenu = (id, perform=false) => invoke("smoke_menu_command", {id, perform});
+    const mac = navigator.userAgent.includes("Macintosh");
     const home = [...document.querySelectorAll(".ribbon-tabs button")].find(b => b.textContent === "Home");
     expect(document.activeElement === $(".paper-area"), "opened PDF receives keyboard focus");
-    expect(home.getAttribute("aria-expanded") === "false" && !$(".tools"), "commands start collapsed");
+    expect(mac ? !$(".ribbon-tabs") : home.getAttribute("aria-expanded") === "false", "platform menu presentation");
+    expect(!$(".tools"), "document tools start collapsed");
+    async function openTools() {
+      if (mac) {
+        await until(() => nativeMenu("documentTools"), "native document tools enabled");
+        await nativeMenu("documentTools", true);
+      } else home.click();
+      await until(() => $(".tools") && (mac ? !$(".ribbon-tabs") : home.getAttribute("aria-expanded") === "true"), "open document tools");
+    }
     if (pdf?.textContent.includes("Workspace sample.pdf")) {
       const box = () => $(".paper-area").getBoundingClientRect();
       const defaultHeight = box().height;
-      home.click();
-      await until(() => $(".tools") && box().height < defaultHeight - 30, "Home expands");
+      await openTools();
+      await until(() => box().height < defaultHeight - 30, "document tools expand");
       const expandedHeight = box().height;
       const edit = [...document.querySelectorAll(".viewer-bar button")].find(b => b.textContent === "Edit PDF");
       edit.click();
@@ -71,16 +80,23 @@
         [expandedHeight,defaultHeight,focusedSize[1]].join("/") + ", widths with both docks/focus " + [previousWidth,focusedSize[0]].join("/")});
       return;
     }
-    home.click();
-    await until(() => $(".tools") && home.getAttribute("aria-expanded") === "true", "open Home tools");
+    await openTools();
     if (pdf?.textContent.includes("Menu sample.pdf")) {
       const category = name => [...document.querySelectorAll(".ribbon-tabs button")].find(b => b.textContent === name);
       const command = id => document.querySelector('[data-command="' + id + '"]');
-      category("Review").click();
-      await until(() => command("note") && !command("note").disabled, "review ribbon");
-      command("note").click();
-      await until(() => $(".pdf-editor select")?.value === "note", "ribbon note inspector");
-      expect(command("compare").disabled, "compare needs a second PDF");
+      async function choose(group, id) {
+        if (mac) {
+          await until(() => nativeMenu(id), "enabled native " + id);
+          await nativeMenu(id, true);
+        } else {
+          category(group).click();
+          await until(() => command(id) && !command(id).disabled, "enabled ribbon " + id);
+          command(id).click();
+        }
+      }
+      await choose("Review", "note");
+      await until(() => $(".pdf-editor select")?.value === "note", "note inspector");
+      expect(mac ? !await nativeMenu("compare") : command("compare").disabled, "compare needs a second PDF");
       const thumbnail = $('.pages button[aria-label="Page 2"]');
       thumbnail.focus();
       thumbnail.dispatchEvent(new KeyboardEvent("keydown", {key:"F10", shiftKey:true, bubbles:true}));
@@ -110,12 +126,18 @@
         await invoke("smoke_select_export"); command("word-semantic").click();
       }
       await until(() => $("footer [role=status]").textContent === "Saved Calibration.docx", "direct Word export");
-      md.click(); category("View").click();
-      await until(() => command("split") && !command("split").disabled, "Markdown view commands");
-      command("split").click(); await until(() => $(".preview-pane") && $("#source"), "Markdown split");
-      category("Help").click(); await until(() => command("guide"), "Help category");
-      command("guide").click(); await until(() => $("#guide-title"), "offline guide");
-      await invoke("smoke_result", {passed:true, detail:"Ribbon, native page/protect/convert commands, modal state, Word output, Markdown views and Help"}); return;
+      md.click(); await choose("View", "split"); await until(() => $(".preview-pane") && $("#source"), "Markdown split");
+      await choose("Help", "guide"); await until(() => $("#guide-title"), "offline guide");
+      if (mac) {
+        $(".workspace-guide button").click();
+        await choose("File","close");
+        await until(() => document.querySelectorAll("[role=tab]").length === 1, "close Markdown tab");
+        await choose("File","close");
+        await until(() => $(".empty #open-document:not(:disabled)"), "return to welcome screen");
+        expect(!$(".ribbon-tabs") && !$(".tools"), "welcome screen uses only the native menus");
+        await invoke("smoke_capture_editor");
+      }
+      await invoke("smoke_result", {passed:true, detail:"Platform menus, document tools, native PDF commands, Word output, Markdown views and Help"}); return;
     }
     if (md?.textContent.includes("Diagnostic fixture.md")) {
       await until(()=>$("[role=alert]")?.textContent.includes("The PDF page tree could not be read"),"specific input error");
