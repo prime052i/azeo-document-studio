@@ -1,11 +1,17 @@
 // Original line icons share one stroke weight. The surrounding control supplies its name.
 const paths = {
+  objects: "M5 5h14v14H5z M3 3h4v4H3z M17 3h4v4h-4z M3 17h4v4H3z M17 17h4v4h-4z",
+  highlight: "m5 15 9-11 5 4-9 11-5-4z M5 15l-2 5 6-1 M12 21h9",
+  review: "M4 4h16v12h-8l-6 4v-4H4z M8 8h8 M8 12h5",
+  more: "M4 12h.2 M12 12h.2 M20 12h.2",
+  fitWidth: "M3 5v14 M21 5v14 M6 12h12 M9 9l-3 3 3 3 M15 9l3 3-3 3",
   undo: "M9 4 3 10l6 5 M4 10h10a6 6 0 0 1 0 12",
   redo: "m15 4 6 6-6 5 M20 10H10a6 6 0 0 0 0 12",
   close: "m6 6 12 12 M18 6 6 18",
   crop: "M6 3v15h15 M3 6h15v15",
   rotate: "M18 8a7 7 0 1 0 1 8 M18 3v5h-5",
   note: "M3 4h18v13h-9l-5 4v-4H3z M7 8h10 M7 12h6",
+  zoomOut: "M16 10a6 6 0 1 1-12 0 6 6 0 0 1 12 0z M15 15l6 6 M7 10h6",
   zoom: "M16 10a6 6 0 1 1-12 0 6 6 0 0 1 12 0z M15 15l6 6 M7 10h6 M10 7v6",
   left: "m14 5-7 7 7 7", right: "m10 5 7 7-7 7",
   form: "M4 3h16v18H4z M7 7h3v3H7z M13 8h4 M7 14h10 M7 17h6",

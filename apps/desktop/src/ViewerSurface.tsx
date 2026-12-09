@@ -93,7 +93,8 @@ function RegionSelector({ region, change }: { region:Region; change:(next:Region
   </svg>;
 }
 
-export function ViewerSurface({ data, id, page, name, zoom, navigate, hit, region, setRegion }: ImageProps & {
+export function ViewerSurface({ data, id, page, name, zoom, navigate, hit, region, setRegion, reportScale }: ImageProps & {
+  reportScale?: (value: number) => void;
   region?:Region; setRegion:(next:Region) => void; name: string; zoom: string; navigate: (key: string) => void; hit?: Hit;
 }) {
   const preview = useViewerResult<string>(data, id, page, "preview");
@@ -116,8 +117,13 @@ export function ViewerSurface({ data, id, page, name, zoom, navigate, hit, regio
     if (hit && layer?.value) ref.current?.querySelector(".matches rect")?.scrollIntoView({ block: "nearest", inline: "nearest" });
   }, [hit, layer?.value]);
   const w = layer?.value?.width ?? natural[0], h = layer?.value?.height ?? natural[1];
-  const detail = zoom === "actual" && layer?.value && Math.ceil(Math.max(w,h)*2) <= 64*tileSize;
-  const scale = detail ? 2 : zoom === "width" ? space[0]/w : Math.min(space[0]/w,space[1]/h);
+  const percent = zoom === "actual" ? 200 : Number(zoom);
+  const fixed = percent >= 25 && percent <= 200;
+  const fitsDisplayLimit = Math.ceil(Math.max(w,h)*percent/100) <= 64*tileSize;
+  const useFixed = fixed && layer?.value && fitsDisplayLimit;
+  const detail = useFixed && percent === 200;
+  const scale = useFixed ? percent/100 : zoom === "width" ? space[0]/w : Math.min(space[0]/w,space[1]/h);
+  useEffect(() => { reportScale?.(layer?.value ? Math.round(scale*100) : 0); }, [scale, layer?.value, reportScale]);
   const width = Math.max(1, Math.round(w*scale)), height = Math.max(1, Math.round(h*scale));
   const cols = Math.ceil(width/tileSize), rows = Math.ceil(height/tileSize);
   useLayoutEffect(() => {
@@ -152,6 +158,6 @@ export function ViewerSurface({ data, id, page, name, zoom, navigate, hit, regio
       {region && <RegionSelector region={region} change={setRegion}/>}
     </div> : <p role="status">{preview?.error ?? "Rendering page…"}</p>}
     {layer?.error && <p role="alert">Page text unavailable. {layer.error}</p>}
-    {zoom === "actual" && layer?.value && !detail && <p role="status">Page exceeds the detail zoom limit. Showing the fitted preview.</p>}
+    {fixed && layer?.value && !fitsDisplayLimit && <p role="status">Page exceeds the zoom limit. Showing the fitted preview.</p>}
   </div>;
 }

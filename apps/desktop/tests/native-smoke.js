@@ -83,6 +83,39 @@
     await openTools();
     if (pdf?.textContent.includes("Menu sample.pdf")) {
       if (mac) {
+        const toolbar = $('.mac-pdf-bar');
+        const control = label => [...toolbar.querySelectorAll("button")].find(button => button.textContent === label);
+        expect(toolbar.scrollWidth <= toolbar.clientWidth + 1 && toolbar.clientHeight <= 52, "one compact toolbar row");
+        const pageWidth = () => $(".paper-stage").getBoundingClientRect().width;
+        const scaleSelect = toolbar.querySelector('select[aria-label="Zoom"]');
+        scaleSelect.value = "100";
+        scaleSelect.dispatchEvent(new Event("change",{bubbles:true}));
+        await until(() => Math.abs(pageWidth()-$(".text-layer").viewBox.baseVal.width)<1, "100 percent page width");
+        const startingWidth = pageWidth();
+        await until(() => !toolbar.querySelector('[aria-label="Zoom in"]').disabled, "page scale ready");
+        toolbar.querySelector('[aria-label="Zoom in"]').click();
+        await until(() => pageWidth() > startingWidth, "toolbar zoom enlarges page");
+        toolbar.querySelector('[aria-label="Zoom out"]').click();
+        await until(() => Math.abs(pageWidth()-startingWidth)<1, "toolbar zoom reduces page");
+        await nativeMenu("fit", true);
+        expect(control("Compare").disabled, "toolbar comparison requires two PDFs");
+        control("Markup").click();
+        await until(() => $('[role=menuitem]') === document.activeElement, "toolbar menu keyboard focus");
+        key(document.activeElement,"Escape");
+        await until(() => !$('[role=menu]') && document.activeElement === control("Markup"), "restore toolbar focus");
+        control("Markup").click();
+        await until(() => $('[role=menuitem]'), "reopen Markup menu");
+        [...document.querySelectorAll('[role=menuitem]')].find(button => button.textContent === "Add Note").click();
+        await until(() => $(".pdf-editor select")?.value === "note", "toolbar opens note inspector");
+        control("Forms").click();
+        await until(() => $(".pdf-editor select")?.value === "form", "toolbar opens form inspector");
+        await invoke("smoke_layout",{compact:true});
+        await until(() => !control("Markup") && toolbar.scrollWidth <= toolbar.clientWidth + 1, "compact toolbar fits without wrapping");
+        control("More").click();
+        await until(() => [...document.querySelectorAll('[role=menuitem]')].some(button => button.textContent === "Add Note"), "compact toolbar keeps markup");
+        key(document.activeElement,"Escape");
+        await invoke("smoke_layout",{compact:false});
+        await until(() => control("Markup"), "restore wide toolbar");
         const commands = await invoke("workspace_ready");
         for (const {id} of commands) {
           expect(typeof await nativeMenu(id) === "boolean", "native menu path for " + id);

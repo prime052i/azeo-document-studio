@@ -13,27 +13,36 @@ export function menuAnchor(event: MenuTrigger): MenuAnchor | undefined {
     y:"clientY" in event && (event.clientX !== 0 || event.clientY !== 0) ? event.clientY : bottom};
 }
 
-export function DocumentMenu({anchor, actions, enabled, run, close}: {
-  anchor: MenuAnchor; actions: Action[]; enabled: ActionId[]; run: (id: ActionId) => void; close: () => void;
+export function DocumentMenu({anchor, actions, enabled, run, close, triggerToggles = false}: {
+  anchor: MenuAnchor; actions: Action[]; enabled: ActionId[]; run: (id: ActionId) => void; close: () => void; triggerToggles?: boolean;
 }) {
   const menu = useRef<HTMLDivElement>(null);
   const closeRef = useRef(close);
   closeRef.current = close;
   useLayoutEffect(() => {
     const box = menu.current!;
-    box.style.left = Math.max(0, Math.min(anchor.x, innerWidth-box.offsetWidth)) + "px";
-    box.style.top = Math.max(0, Math.min(anchor.y, innerHeight-box.offsetHeight)) + "px";
+    function position() {
+      const rect = anchor.element.getBoundingClientRect();
+      const x = triggerToggles ? rect.left : anchor.x;
+      const y = triggerToggles ? rect.bottom : anchor.y;
+      box.style.left = Math.max(0, Math.min(x, innerWidth-box.offsetWidth)) + "px";
+      box.style.top = Math.max(0, Math.min(y, innerHeight-box.offsetHeight)) + "px";
+    }
+    position();
     const first = box.querySelector<HTMLButtonElement>("button:not(:disabled)");
     (first ?? box).focus();
-    const outside = (event: PointerEvent) => { if (!box.contains(event.target as Node)) closeRef.current(); };
-    const resize = () => closeRef.current();
+    const outside = (event: PointerEvent) => {
+      const target = event.target as Node;
+      if (!box.contains(target) && !(triggerToggles && anchor.element.contains(target))) closeRef.current();
+    };
+    const resize = triggerToggles ? position : () => closeRef.current();
     window.addEventListener("pointerdown", outside, true);
     window.addEventListener("resize", resize);
     return () => { window.removeEventListener("pointerdown", outside, true); window.removeEventListener("resize", resize); };
-  }, [anchor]);
+  }, [anchor, triggerToggles]);
   const dismiss = () => { close(); anchor.element.focus(); };
   return <div ref={menu} className="document-menu" role="menu" tabIndex={-1} aria-label="Document commands"
-    onBlur={e => { if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) close(); }}
+    onBlur={e => { if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget) && !(triggerToggles && anchor.element.contains(e.relatedTarget))) close(); }}
     onKeyDown={e => {
       if (e.key === "Escape" || e.key === "Tab") { if (e.key === "Escape") e.preventDefault(); dismiss(); return; }
       const items = Array.from(menu.current!.querySelectorAll<HTMLButtonElement>("button:not(:disabled)"));

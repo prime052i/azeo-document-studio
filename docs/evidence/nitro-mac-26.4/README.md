@@ -1,6 +1,6 @@
 # Mac menu reference
 
-The reference is the installed Nitro PDF Pro 26.4 for macOS with a generated three-page PDF in front. [Native menu bar](menu-strip.png) · [Document window](document.png)
+The reference is the installed Nitro PDF Pro 26.4 for macOS with a generated three-page PDF in front. [Native menu bar](menu-strip.png) · [Document window](document.png) · [In-window toolbar comparison](toolbar/README.md)
 
 Azeo previously placed navigation in View and exposed separate Convert, Review, Forms and Protect menus. The acceptance check for this change is to locate every existing Mac command exactly once, open a PDF using the native shortcut, navigate it through Go, open a tool and export a Word copy through the native menu. The document canvas retains its space. Azeo uses its own icons, wording for operations with different behavior and existing command handlers. The change adds no dependency or document migration. Reverting the menu change restores the previous layout.
 

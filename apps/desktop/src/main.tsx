@@ -334,7 +334,7 @@ function Workspace() {
     </div>
     {active ? <>
       <section role="tabpanel" id="document-panel" aria-labelledby={"tab-" + active.id}>
-        {active.kind === "pdf" ? <PdfView pageMenu={(event,page) => contextMenu(event,active,page)} ref={viewerCommand} key={active.id + "/" + active.revision} tab={active} others={tabs.filter(t => t.kind === "pdf" && !t.viewer_only && t.id !== active.id)}
+        {active.kind === "pdf" ? <PdfView macTools={macMenus ? {actions, enabled, run:id => dispatch.current(id)} : undefined} pageMenu={(event,page) => contextMenu(event,active,page)} ref={viewerCommand} key={active.id + "/" + active.revision} tab={active} others={tabs.filter(t => t.kind === "pdf" && !t.viewer_only && t.id !== active.id)}
           busy={busy} perform={op => { void pdfOperation(active,op); }} data={viewerData} change={patch => change(active.id, patch)} /> :
           <MarkdownEditor key={active.id} tab={active} busy={busy} change={patch => change(active.id, patch)}/>}
       </section>

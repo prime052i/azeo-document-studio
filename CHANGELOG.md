@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added an in-window PDF toolbar on macOS with direct page navigation, markup, forms and review. Narrow windows put additional commands under More. [Toolbar comparison](docs/evidence/nitro-mac-26.4/toolbar/README.md)
+
 - Reorganized the Mac menus around File, Edit, View, Format, Go, Tools and Arrange. Page navigation, nested Word export and annotation commands were exercised through AppKit. [Live Nitro menus, actions and Azeo comparison](docs/evidence/nitro-mac-26.4/README.md)
 
 - Removed the duplicate Home–Help row on macOS. Document commands are in the system menu bar, and the View menu can show the optional toolbar. [Mac screenshot and checks](docs/evidence/mac-native-menu-bar.md)

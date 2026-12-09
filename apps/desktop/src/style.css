@@ -154,3 +154,44 @@ dialog:has(#compare-heading) td, dialog:has(#compare-heading) th { text-align: l
 main.focus-view>header{min-height:38px;gap:8px;padding-inline:8px}
 .focus-view .brand{display:none}.focus-view .tab-bar{padding:0;border:0}
 .focus-view .paper-area{padding:8px}
+
+/* Mac PDF tools occupy the viewer navigation row. */
+.page-navigation{display:flex;align-items:center;gap:3px}
+.mac-pdf-bar{flex:none;flex-wrap:nowrap;align-items:center;gap:4px;min-width:0;padding:3px 10px 4px;background:var(--chrome);color:#f4f4f5;border-bottom:1px solid #17181b;color-scheme:dark;overflow-x:auto}
+main:has(.mac-pdf-bar)>header{min-height:40px;border-bottom:1px solid #414247}
+.mac-pdf-bar .mac-tool,.mac-pdf-bar .mac-field{position:relative;flex:none;display:flex;flex-direction:column;align-items:center;gap:2px;margin:0;padding:0 4px;border:0;background:transparent;color:inherit;font-size:11px;font-weight:500;line-height:14px;white-space:nowrap}
+.mac-pdf-bar .mac-tool .tool-icon{box-sizing:content-box;width:17px;height:17px;padding:4px 10px;border-radius:13px;background:#414247}
+.mac-pdf-bar .mac-popup .tool-icon{padding-right:19px}
+.mac-pdf-bar .mac-popup::after{content:"";position:absolute;left:calc(50% + 9px);top:9px;width:4px;height:4px;transform:rotate(45deg);border:solid currentColor;border-width:0 1.5px 1.5px 0}
+.mac-pdf-bar .mac-tool:not(:disabled):hover,.mac-pdf-bar .mac-tool[aria-expanded=true]{background:transparent}
+.mac-pdf-bar .mac-tool:not(:disabled):hover .tool-icon{background:#535459}
+.mac-pdf-bar .mac-tool[aria-expanded=true] .tool-icon{background:#73391f;box-shadow:inset 0 0 0 1px #d18a66}
+.mac-pdf-bar .mac-tool:disabled{color:#aaaab0}.mac-pdf-bar .mac-tool:disabled .tool-icon{background:#333439}
+.mac-pdf-bar select,.mac-pdf-bar input{min-height:25px;height:25px;border-radius:7px;border:1px solid #616267;background:#414247;color:#fff;font-size:12px}
+.mac-pdf-bar select{max-width:97px;padding-block:0}
+.mac-pdf-bar .page-navigation{position:relative;flex:none;gap:2px;margin-inline:3px 6px;padding-bottom:16px;font-size:11px}
+.mac-pdf-bar .page-caption{position:absolute;bottom:0;left:0;right:0;text-align:center;line-height:14px}
+.mac-pdf-bar .page-navigation button{min-width:21px;min-height:25px;padding:0;border:0;border-radius:7px;color:#fff;background:#414247;font-size:17px}
+.mac-pdf-bar .page-navigation button:disabled{color:#999}
+.mac-pdf-bar .page-navigation button:not(:disabled):hover{background:#535459}
+.mac-pdf-bar .page-navigation input{width:4em;text-align:center;appearance:textfield}
+.mac-pdf-bar input::-webkit-inner-spin-button{appearance:none}
+.mac-pdf-bar form{gap:5px}.mac-tools-space{flex:1}
+.mac-pdf-bar :focus-visible{outline:2px solid #ffb284;outline-offset:-2px}
+@media(max-width:600px){.mac-pdf-bar{gap:2px;padding-inline:4px}.mac-pdf-bar .mac-fit{display:none}.mac-pdf-bar .mac-tool{padding-inline:2px}}
+.mac-sidebar{position:relative;flex:none}
+.mac-sidebar .mac-tool .tool-icon{padding-right:24px}
+.mac-pdf-bar .mac-sidebar-options{position:absolute;top:0;right:4px;width:22px;min-width:22px;height:25px;min-height:25px;padding:0;border:0;border-radius:0 13px 13px 0}
+.mac-sidebar-options::after{content:"";width:5px;height:5px;transform:translateY(-1px) rotate(45deg);border:solid currentColor;border-width:0 1.5px 1.5px 0}
+.mac-pdf-bar .mac-sidebar-options:hover,.mac-pdf-bar .mac-sidebar-options[aria-expanded=true]{background:#604534}
+
+.viewer-bar:not(.mac-pdf-bar) .page-navigation{display:contents}
+@media(max-width:480px){.mac-pdf-bar .mac-field{display:none}}
+
+.mac-zoom-step{flex:none;text-align:center;font-size:11px;line-height:14px}
+.mac-zoom-step>div{display:flex;margin-bottom:2px}
+.mac-zoom-step button{min-height:25px;min-width:27px;padding:2px 5px;background:#414247;border:0;border-radius:13px 0 0 13px}
+.mac-zoom-step button+button{border-radius:0 13px 13px 0}
+.mac-zoom-step .tool-icon{width:16px;height:16px}
+.mac-zoom-step button:not(:disabled):hover{background:#535459}
+@media(max-width:1000px){.mac-zoom-step{display:none}}

@@ -15,7 +15,7 @@
   {"group":"View","sections":[
     {"items":[{"id":"compare","label":"Compare Documents…"},{"id":"actual","label":"200% Detail"},{"id":"fit","label":"Zoom to Fit","shortcut":"Cmd+Alt+0"},{"id":"width","label":"Zoom to Width","shortcut":"Cmd+Alt+9"}]},
     {"items":[{"id":"sidebar","label":"Toggle Sidebar"},{"id":"thumbnails","label":"Thumbnails"},{"id":"outline","label":"Table of Contents"},{"id":"layers","label":"Layers and Form Type…"}]},
-    {"items":[{"id":"documentTools","label":"Toggle Document Toolbar"},{"id":"focusView","label":"Toggle Focus View"}]},
+    {"items":[{"id":"documentTools","label":"Toggle File and Export Tools"},{"id":"focusView","label":"Toggle Focus View"}]},
     {"submenu":"Markdown Editor","items":[{"id":"source","label":"Source"},{"id":"split","label":"Split Editor"},{"id":"visual","label":"Visual Editor"}]}
   ]},
   {"group":"Format","sections":[{"items":[{"id":"redact","label":"Redact Regions…"}]}]},
