@@ -365,7 +365,9 @@
         await until(() => $("footer [role=status]").textContent === "Saved Review."+format, "published draft");
         expect(md.querySelector(".dirty") && md.textContent.includes("Source report.docx"), "publication retains draft");
       }
-      await invoke("smoke_select_export"); button("Save as…").click();
+      await invoke("smoke_select_export");
+      if (mac) await nativeMenu("save", true);
+      else button("Save as…").click();
       await until(() => md.textContent.includes("Review-copy.md") && !md.querySelector(".dirty"), "saved Markdown copy");
       await invoke("smoke_result",{passed:true,detail:"Office import, edited draft, HTML, EPUB and Markdown Save As"});
       return;

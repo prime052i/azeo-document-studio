@@ -20,3 +20,11 @@ Both shells can publish the edited draft as HTML or EPUB. Raw HTML stays text. E
 - `python tests/browser_markdown_smoke.py <port> --office --slides --excel --word --equations --tables --layout --ocr` exercised the three imports and six HTML/EPUB downloads in Chrome 158.0.8127.108. Existing PDF export profiles passed in the same run.
 - `caffeinate -i python apps/desktop/tests/run_native.py <smoke-binary> --office` exercised native DOCX import, editing, separate HTML and EPUB Save As, dirty-draft retention, and Markdown Save As on Apple Silicon. The original Office file was byte-identical and all three outputs contained the new measurement.
 - The extracted ad-hoc sealed archive passed `codesign --verify --deep --strict` and `python apps/desktop/tests/check_packaged_worker.py <worker> --layout --ocr --tables --equations --word --excel --slides --office`. The development archive `apps/desktop/build/Azeo-Document-Studio-0.16-dev-macOS-arm64.zip` has SHA-256 `56b4242291d5488a827c1e660f58bb74bf1a69865499cba14255a4d5ae5de43b`. Native Windows remains pending.
+
+## Mac toolbar build recheck, December 8, 2026
+
+The installed Mac build from `27d739b` opened a standalone Markdown document. **File → Export → HTML…** and **File → Export → EPUB…** both wrote the selected format through the native Save dialog. Independent parsing of the HTML and the EPUB's XHTML recovered both headings, the accented paragraph, both list items and the numeric table cell. The EPUB archive integrity check passed.
+
+The native runner's `--office` case also verified publication of an edited, unsaved draft imported from Word. Its subsequent Markdown Save As check now invokes the Mac menu command by its ID. The earlier test looked for the old capitalization of its toolbar label.
+
+The same `.venv/bin/python apps/desktop/tests/run_native.py /tmp/azeo-native-03-target/debug/azeo-desktop` runner passed separately with `--word-semantic`, `--word-fixed`, `--excel-us`, `--excel-de` and `--slides`. The runner checked cancellation, reopened the DOCX, XLSX and PPTX outputs, and verified fixture-specific content and original-file retention.
