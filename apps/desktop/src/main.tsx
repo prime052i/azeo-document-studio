@@ -43,6 +43,7 @@ function Workspace() {
   const [viewerData] = useState(() => new ViewerData());
   const drag = useRef("");
   const active = tabs.find(tab => tab.id === activeId);
+  const macMenus = actions.some(action => action.id === "documentTools");
   const enabled = available(tabs, active, busy || modalOpen);
   useEffect(() => {
     const observer = new MutationObserver(() => setModalOpen(Boolean(document.querySelector("dialog[open]"))));
@@ -327,7 +328,7 @@ function Workspace() {
         onClick={() => dispatch.current("focusView")}><ToolIcon name="focus"/>{active.focusView ? "Exit Focus view" : "Focus view"}</button>}
     </header>
     <div hidden={active?.focusView}>
-    {actions.length > 0 && (actions.some(action => action.id === "documentTools")
+    {actions.length > 0 && (macMenus
       ? showDocumentTools && documentTools
       : <CommandRibbon actions={actions} enabled={enabled} run={id => dispatch.current(id)}>{documentTools}</CommandRibbon>)}
     </div>
@@ -360,7 +361,7 @@ function Workspace() {
     {context && context.id === activeId && !busy && !modalOpen && <DocumentMenu anchor={context.anchor}
       actions={context.items.flatMap(id => actions.filter(action => action.id === id))} enabled={enabled}
       close={() => setContext(null)} run={id => dispatch.current(id)}/>}
-    {guideOpen && <WorkspaceGuide close={() => setGuideOpen(false)}/>}
+    {guideOpen && <WorkspaceGuide mac={macMenus} close={() => setGuideOpen(false)}/>}
     {printOpen && active && <PrintPanel busy={busy} onClose={() => setPrintOpen(false)} onPrepare={preparePrint} />}
     <footer><span role="status">{status}</span>{jobId !== null && <button onClick={() => void cancelJob(jobId)}>Cancel operation</button>}{active && <span>{dirty(active) ? "Unsaved changes" : active.viewer_only ? "Large PDF · reading mode" : active.kind === "pdf" ? "PDF document" : "Markdown document"}</span>}</footer>
   </main>;

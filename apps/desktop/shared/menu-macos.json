@@ -1,0 +1,33 @@
+[
+  {"group":"File","sections":[
+    {"items":[{"id":"open","label":"Open…"},{"id":"close","label":"Close Tab"}]},
+    {"items":[{"id":"save","label":"Save As…"},{"id":"export","label":"Export Document…"}]},
+    {"submenu":"Export","items":[{"id":"word-semantic","label":"Editable Word Document…"},{"id":"word-fixed","label":"Fixed-layout Word Document…"},{"id":"powerpoint","label":"PowerPoint Presentation…"},{"id":"excel-us","label":"Excel Spreadsheet (US Numbers)…"},{"id":"excel-de","label":"Excel Spreadsheet (German Numbers)…"},{"id":"markdown","label":"Markdown Package…"},{"id":"html","label":"HTML…"},{"id":"epub","label":"EPUB…"}]},
+    {"items":[{"id":"merge","label":"Append PDF…"},{"id":"encrypt","label":"Password Protection…"},{"id":"sign","label":"Sign a PDF…"},{"id":"verify","label":"Verify Signatures…"}]},
+    {"items":[{"id":"print","label":"Print…"}]}
+  ]},
+  {"group":"Edit","sections":[
+    {"items":[{"id":"undoDocument","label":"Undo Document Edit"},{"id":"redoDocument","label":"Redo Document Edit"}]},
+    {"submenu":"Find","items":[{"id":"find","label":"Find…"}]},
+    {"items":[{"id":"crop","label":"Crop Page…"},{"id":"rotate","label":"Rotate Page…"}]},
+    {"submenu":"OCR","items":[{"id":"ocr","label":"Recognize Text…"}]}
+  ]},
+  {"group":"View","sections":[
+    {"items":[{"id":"compare","label":"Compare Documents…"},{"id":"actual","label":"200% Detail"},{"id":"fit","label":"Zoom to Fit","shortcut":"Cmd+Alt+0"},{"id":"width","label":"Zoom to Width","shortcut":"Cmd+Alt+9"}]},
+    {"items":[{"id":"sidebar","label":"Toggle Sidebar"},{"id":"thumbnails","label":"Thumbnails"},{"id":"outline","label":"Table of Contents"},{"id":"layers","label":"Layers and Form Type…"}]},
+    {"items":[{"id":"documentTools","label":"Toggle Document Toolbar"},{"id":"focusView","label":"Toggle Focus View"}]},
+    {"submenu":"Markdown Editor","items":[{"id":"source","label":"Source"},{"id":"split","label":"Split Editor"},{"id":"visual","label":"Visual Editor"}]}
+  ]},
+  {"group":"Format","sections":[{"items":[{"id":"redact","label":"Redact Regions…"}]}]},
+  {"group":"Go","sections":[
+    {"items":[{"id":"nextPage","label":"Next Page","shortcut":"Cmd+PageDown"},{"id":"previousPage","label":"Previous Page","shortcut":"Cmd+PageUp"},{"id":"firstPage","label":"First Page"},{"id":"lastPage","label":"Last Page"}]},
+    {"items":[{"id":"goToPage","label":"Go to Page…","shortcut":"Cmd+Alt+G"}]}
+  ]},
+  {"group":"Tools","sections":[
+    {"items":[{"id":"objects","label":"Edit Page Objects…"},{"id":"highlight","label":"Highlight Region"},{"id":"note","label":"Add Note"}]},
+    {"items":[{"id":"review","label":"Stamps, Watermark and Compression…"},{"id":"form","label":"Fill or Flatten Form…"}]}
+  ]},
+  {"group":"Arrange","sections":[{"items":[{"id":"arrange","label":"Reorder or Extract Pages…"}]}]},
+  {"group":"Window","sections":[{"items":[{"id":"previousTab","label":"Previous Tab"},{"id":"nextTab","label":"Next Tab"}]}]},
+  {"group":"Help","sections":[{"items":[{"id":"guide","label":"Azeo Workspace Guide…"}]}]}
+]

@@ -121,6 +121,13 @@ pub fn smoke_menu_command(id: String, perform: bool) -> Result<bool, String> {
         .itemWithTitle(&NSString::from_str(action.group))
         .and_then(|item| item.submenu())
         .ok_or("Missing group")?;
+    let menu = if let Some(title) = action.submenu {
+        menu.itemWithTitle(&NSString::from_str(title))
+            .and_then(|item| item.submenu())
+            .ok_or("Missing submenu")?
+    } else {
+        menu
+    };
     let index = menu.indexOfItemWithTitle(&NSString::from_str(action.label));
     if index < 0 {
         return Err("Missing menu command".into());

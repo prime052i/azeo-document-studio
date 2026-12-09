@@ -393,20 +393,19 @@ fn workspace_ready(life: State<'_, Lifecycle>) -> &'static [menus::Action] {
 #[tauri::command]
 fn enable_actions(app: AppHandle, enabled: Vec<String>) -> Result<(), String> {
     if let Some(menu) = app.menu() {
-        for root in menu.items().map_err(|_| "Cannot read menu.")? {
-            if let Some(submenu) = root.as_submenu() {
-                for entry in submenu.items().map_err(|_| "Cannot read menu commands.")? {
-                    if let Some(item) = entry.as_menuitem() {
-                        let should_enable = enabled.iter().any(|id| id == item.id().as_ref());
-                        if item
-                            .is_enabled()
-                            .map_err(|_| "Cannot read command state.")?
-                            != should_enable
-                        {
-                            item.set_enabled(should_enable)
-                                .map_err(|_| "Cannot update menu.")?;
-                        }
-                    }
+        let mut pending = menu.items().map_err(|_| "Cannot read menu.")?;
+        while let Some(entry) = pending.pop() {
+            if let Some(submenu) = entry.as_submenu() {
+                pending.extend(submenu.items().map_err(|_| "Cannot read menu commands.")?);
+            } else if let Some(item) = entry.as_menuitem() {
+                let should_enable = enabled.iter().any(|id| id == item.id().as_ref());
+                if item
+                    .is_enabled()
+                    .map_err(|_| "Cannot read command state.")?
+                    != should_enable
+                {
+                    item.set_enabled(should_enable)
+                        .map_err(|_| "Cannot update menu.")?;
                 }
             }
         }

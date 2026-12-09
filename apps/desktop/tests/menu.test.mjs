@@ -26,3 +26,15 @@ test("commands follow the current document, installed capabilities and job state
   const edit = available([limited,book],limited,false);
   for (const id of ["ocr","sign","verify","compare","merge","word-semantic"]) assert.ok(!edit.includes(id));
 });
+
+test("Mac menus place every command once and expose navigation, tools and nested exports", () => {
+  const groups = JSON.parse(readFileSync(new URL("../shared/menu-macos.json", import.meta.url)));
+  assert.deepEqual(groups.map(group => group.group), ["File","Edit","View","Format","Go","Tools","Arrange","Window","Help"]);
+  const paths = groups.flatMap(({group,sections}) => sections.flatMap(({submenu,items}) =>
+    items.map(({id}) => [id,[group,submenu].filter(Boolean).join("/")])
+  ));
+  assert.deepEqual(paths.map(([id]) => id).sort(), catalog.map(({id}) => id).sort());
+  const byId = Object.fromEntries(paths);
+  for (const [id,path] of Object.entries({find:"Edit/Find", "word-semantic":"File/Export",
+    note:"Tools", redact:"Format", goToPage:"Go", arrange:"Arrange"})) assert.equal(byId[id],path);
+});

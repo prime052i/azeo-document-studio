@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Reorganized the Mac menus around File, Edit, View, Format, Go, Tools and Arrange. Page navigation, nested Word export and annotation commands were exercised through AppKit. [Reference images and command inventory](docs/evidence/nitro-mac-26.4/README.md)
+
 - Removed the duplicate Home–Help row on macOS. Document commands are in the system menu bar, and the View menu can show the optional toolbar. [Mac screenshot and checks](docs/evidence/mac-native-menu-bar.md)
 
 - The command ribbon starts collapsed. Opening a document puts keyboard focus on the page or editor. Focus view expands the work area for the current tab. [Mac verification](docs/evidence/focus-view.md)

@@ -13,12 +13,62 @@ pub struct Action {
     pub shortcut: Option<&'static str>,
     #[serde(default, skip_serializing)]
     macos_only: bool,
+    #[serde(skip)]
+    pub submenu: Option<&'static str>,
+    #[serde(skip)]
+    section: usize,
+}
+
+#[cfg(target_os = "macos")]
+fn macos_actions(actions: Vec<Action>) -> Vec<Action> {
+    #[derive(Deserialize)]
+    struct Group {
+        group: &'static str,
+        sections: Vec<Section>,
+    }
+    #[derive(Deserialize)]
+    struct Section {
+        submenu: Option<&'static str>,
+        items: Vec<Item>,
+    }
+    #[derive(Deserialize)]
+    struct Item {
+        id: &'static str,
+        label: &'static str,
+        shortcut: Option<&'static str>,
+    }
+    let groups: Vec<Group> = serde_json::from_str(include_str!("../../shared/menu-macos.json"))
+        .expect("valid bundled Mac menu layout");
+    let mut catalog: std::collections::HashMap<_, _> = actions
+        .into_iter()
+        .map(|action| (action.id, action))
+        .collect();
+    let mut ordered = Vec::with_capacity(catalog.len());
+    for group in groups {
+        for (index, section) in group.sections.into_iter().enumerate() {
+            for item in section.items {
+                let mut action = catalog
+                    .remove(item.id)
+                    .expect("unique known Mac menu command");
+                action.group = group.group;
+                action.section = index;
+                action.submenu = section.submenu;
+                action.label = item.label;
+                action.shortcut = item.shortcut.or(action.shortcut);
+                ordered.push(action);
+            }
+        }
+    }
+    assert!(catalog.is_empty(), "unplaced Mac menu command");
+    ordered
 }
 
 pub static ACTIONS: LazyLock<Vec<Action>> = LazyLock::new(|| {
     let mut actions: Vec<Action> = serde_json::from_str(include_str!("../../shared/menu.json"))
         .expect("valid bundled menu catalog");
     actions.retain(|action| !action.macos_only || cfg!(target_os = "macos"));
+    #[cfg(target_os = "macos")]
+    let actions = macos_actions(actions);
     actions
 });
 
@@ -63,20 +113,41 @@ pub fn build(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
             submenu.append(&SystemItem::maximize(app, None)?)?;
             submenu.append(&SystemItem::separator(app)?)?;
         }
-        for action in actions {
-            if matches!(
-                action.id,
-                "fit" | "firstPage" | "source" | "html" | "compare" | "sign" | "objects" | "close"
-            ) {
+        for section in actions.chunk_by(|a, b| a.section == b.section) {
+            if section[0].section > 0 {
                 submenu.append(&SystemItem::separator(app)?)?;
             }
-            submenu.append(&MenuItem::with_id(
-                app,
-                action.id,
-                action.label,
-                false,
-                action.shortcut,
-            )?)?;
+            let nested = section[0]
+                .submenu
+                .map(|title| Submenu::new(app, title, true))
+                .transpose()?;
+            let parent = nested.as_ref().unwrap_or(&submenu);
+            for action in section {
+                #[cfg(not(target_os = "macos"))]
+                if matches!(
+                    action.id,
+                    "fit"
+                        | "firstPage"
+                        | "source"
+                        | "html"
+                        | "compare"
+                        | "sign"
+                        | "objects"
+                        | "close"
+                ) {
+                    parent.append(&SystemItem::separator(app)?)?;
+                }
+                parent.append(&MenuItem::with_id(
+                    app,
+                    action.id,
+                    action.label,
+                    false,
+                    action.shortcut,
+                )?)?;
+            }
+            if let Some(nested) = nested {
+                submenu.append(&nested)?;
+            }
         }
         #[cfg(not(target_os = "macos"))]
         if group == "File" {

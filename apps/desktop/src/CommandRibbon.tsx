@@ -36,16 +36,21 @@ export function CommandRibbon({ actions, enabled, run, children }: {
   </>;
 }
 
-export function WorkspaceGuide({close}: {close: () => void}) {
+export function WorkspaceGuide({close, mac}: {close: () => void; mac: boolean}) {
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => { dialog.current?.showModal(); }, []);
   return <dialog ref={dialog} className="workspace-guide" aria-labelledby="guide-title" onCancel={close}>
     <h2 id="guide-title">Workspace guide</h2>
     <dl>
-      <dt>File and View</dt><dd>Open a local document, switch views, jump to a page or search its text. Use Focus view for more space. Press Escape to restore the workspace.</dd>
+      {mac ? <>
+        <dt>File → Export</dt><dd>Choose an output format and save a local copy.</dd>
+        <dt>View and Go</dt><dd>Show the sidebar, fit the page or jump to a page. Focus View gives the document more space.</dd>
+        <dt>Edit and Arrange</dt><dd>Find text, recognize text, crop or rotate a page, or reorder and extract pages.</dd>
+        <dt>Tools and Format</dt><dd>Add a note, highlight a region or fill a form under Tools. Choose Format to redact regions.</dd>
+      </> : <><dt>File and View</dt><dd>Open a local document, switch views, jump to a page or search its text. Use Focus view for more space. Press Escape to restore the workspace.</dd>
       <dt>Edit and Page Layout</dt><dd>Choose a PDF tool, set its options in the inspector, then save an edited copy.</dd>
       <dt>Convert</dt><dd>Choose an output format and a destination. Markdown documents can publish to HTML or EPUB.</dd>
-      <dt>Review, Forms and Protect</dt><dd>Add notes, fill fields, compare open PDFs or create protected copies.</dd>
+      <dt>Review, Forms and Protect</dt><dd>Add notes, fill fields, compare open PDFs or create protected copies.</dd></>}
       <dt>Large PDFs</dt><dd>Reading mode supports up to 5,000 pages and 2 GiB. Find searches the current page.</dd>
     </dl><button onClick={close}>Close</button>
   </dialog>;

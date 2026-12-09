@@ -82,6 +82,12 @@
     }
     await openTools();
     if (pdf?.textContent.includes("Menu sample.pdf")) {
+      if (mac) {
+        const commands = await invoke("workspace_ready");
+        for (const {id} of commands) {
+          expect(typeof await nativeMenu(id) === "boolean", "native menu path for " + id);
+        }
+      }
       const category = name => [...document.querySelectorAll(".ribbon-tabs button")].find(b => b.textContent === name);
       const command = id => document.querySelector('[data-command="' + id + '"]');
       async function choose(group, id) {
@@ -101,7 +107,7 @@
       thumbnail.focus();
       thumbnail.dispatchEvent(new KeyboardEvent("keydown", {key:"F10", shiftKey:true, bubbles:true}));
       await until(() => $('[role=menuitem]') === document.activeElement, "keyboard thumbnail context menu");
-      const contextCrop = [...document.querySelectorAll('[role=menuitem]')].find(b => b.textContent === "Crop page");
+      const contextCrop = [...document.querySelectorAll('[role=menuitem]')].find(b => b.textContent === (mac ? "Crop Page…" : "Crop page"));
       contextCrop.click();
       await until(() => $(".pdf-editor select")?.value === "crop" && $(".paper")?.alt.endsWith("page 2"), "context command targets selected page");
       pdf.dispatchEvent(new MouseEvent("contextmenu",{bubbles:true,clientX:150,clientY:70}));
