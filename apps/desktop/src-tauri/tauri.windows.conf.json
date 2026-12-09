@@ -1,0 +1,16 @@
+{
+  "bundle": {
+    "resources": {
+      "icons/documents/pdf.ico": "document-icons/pdf.ico",
+      "icons/documents/md.ico": "document-icons/md.ico",
+      "icons/documents/docx.ico": "document-icons/docx.ico",
+      "icons/documents/xlsx.ico": "document-icons/xlsx.ico",
+      "icons/documents/pptx.ico": "document-icons/pptx.ico"
+    },
+    "windows": {
+      "nsis": {
+        "installerHooks": "../windows/document-associations.nsh"
+      }
+    }
+  }
+}

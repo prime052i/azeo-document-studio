@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added file association icons for PDF, Markdown, Word, Excel and PowerPoint. Finder can open the three Office formats as Markdown drafts in Azeo. [Icons and verification](docs/evidence/document-associations.md)
+
 - The Mac window title shows the active filename and unsaved edits. Document tabs appear when a second document opens, leaving more room for a single PDF or Markdown file. [Mac checks](docs/evidence/mac-document-title.md)
 
 - Added an in-window PDF toolbar on macOS with direct page navigation, markup, forms and review. Narrow windows put additional commands under More. [Toolbar comparison](docs/evidence/nitro-mac-26.4/toolbar/README.md)

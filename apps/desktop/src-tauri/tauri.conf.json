@@ -41,25 +41,6 @@
     ],
     "externalBin": [
       "binaries/azeo-engine"
-    ],
-    "fileAssociations": [
-      {
-        "ext": [
-          "pdf"
-        ],
-        "name": "PDF document",
-        "mimeType": "application/pdf",
-        "role": "Viewer"
-      },
-      {
-        "ext": [
-          "md",
-          "markdown"
-        ],
-        "name": "Markdown document",
-        "mimeType": "text/markdown",
-        "role": "Editor"
-      }
     ]
   }
 }

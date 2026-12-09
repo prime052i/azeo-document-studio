@@ -1,9 +1,17 @@
 {
   "bundle": {
-    "externalBin": ["binaries/azeo-engine", "binaries/azeo-print-capture"],
+    "externalBin": [
+      "binaries/azeo-engine",
+      "binaries/azeo-print-capture"
+    ],
     "resources": {
       "../macos/printer/manage.py": "printer/manage.py",
-      "../macos/printer/queue.ppd": "printer/queue.ppd"
+      "../macos/printer/queue.ppd": "printer/queue.ppd",
+      "icons/documents/pdf.icns": "azeo-pdf.icns",
+      "icons/documents/md.icns": "azeo-md.icns",
+      "icons/documents/docx.icns": "azeo-docx.icns",
+      "icons/documents/xlsx.icns": "azeo-xlsx.icns",
+      "icons/documents/pptx.icns": "azeo-pptx.icns"
     }
   }
 }

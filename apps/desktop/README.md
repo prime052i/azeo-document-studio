@@ -3,6 +3,8 @@
 The Tauri 2 development shell opens up to eight local PDF, Markdown and supported Office documents. Each tab keeps its page, zoom or draft. The File menu and toolbar open native file panels. PDF export calls the same versioned Markdown package adapter as the browser. Markdown Save As writes a separate file. The PDF viewer supports native text selection, document search, thumbnails, outline and tiled detail zoom. Browser preview, Office exports and browser print remain available via the repository's Python entry point.
 
 
+In Finder, select **Open With → Azeo Document Studio** to open a PDF, Markdown file, Word document (DOCX), Excel workbook (XLSX) or PowerPoint presentation (PPTX). Office files open as Markdown drafts. Exported HTML opens with your usual browser. [Document icons](../../docs/evidence/document-associations.md)
+
 ## Desktop workspace
 
 The top bar holds document tabs. Use the icon toolbar for opening, printing, comparing, protecting and exporting a document. In a PDF tab, **Sidebar** shows thumbnails or the outline and **Edit PDF** opens the edit inspector on the right. The canvas resizes when either panel opens. [Mac screenshot](../../docs/evidence/macos-workspace-inspector.png)
